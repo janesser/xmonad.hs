@@ -11,7 +11,7 @@
   "lastChangelogVersion": "1.6.0",
   "theme": "dark",
   "defaultProvider": "crossbar-llamacpp-cyberkleiber-fritz-box-8081",
-  "defaultModel": "InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M",
+  "defaultModel": "unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
   "defaultThinkingLevel": "medium",
   "hideThinkingBlock": true,
   "compaction": {
