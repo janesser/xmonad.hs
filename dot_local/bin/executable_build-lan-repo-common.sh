@@ -18,7 +18,13 @@ log() { echo "=> $(basename "$0"): $*" >&2; }
 # --- validated environment defaults (a caller may override everything) ---------------
 BUILD_DIR="${BUILD_DIR:-/media/sailor/lan-repo/builds}"
 REPO_DIR="$BUILD_DIR/repo"
-PI_HOST="${PI_HOST:-f3nt0t9dnh9t8l0v.myfritz.net}"
+# the Pi is addressed directly by its LAN name (fritz.box), not via the myfritz.net
+# WAN tunnel; on the LAN its SSH listener is on the standard port.
+PI_HOST="${PI_HOST:-raspberrypi.fritz.box}"
+PI_PORT="${PI_PORT:-22}"
+# machine identity for the repo sync: a dedicated keypair on this host, whose public
+# half is authorized in /home/jan/.ssh/authorized_keys on the Pi.
+PI_SSH_ID="${PI_SSH_ID:-$HOME/.ssh/id_arch-build}"
 PI_USER="jan"
 PI_DIR="${PI_DIR:-$HOME/.local/arch-repo}"
 MARKER_DIR="${MARKER_DIR:-$BUILD_DIR/.last-built}"
@@ -45,7 +51,7 @@ fi
 # `git@github.com:janesser/` — agent-backed, unavailable without a forwarded agent.
 # Override the rewrite for github.com and keep the clone on plain https (no key, no
 # agent needed).
-git_https_clone() { git -c 'url."https://github.com/janesser/".insteadOf=' clone "$@"; }
+git_https_clone() { git -c 'url.https://github.com/janesser/.insteadOf=https://github.com/janesser/' clone "$@"; }
 
 # --- validate one package name ------------------------------------------------------
 # Package names come from packages.list or the command line: they must be safe path
@@ -129,6 +135,11 @@ get_pkbuild() {
         # plain https (the host's git config would otherwise rewrite this to ssh)
         git_https_clone "https://github.com/janesser/signal-tauri.git" "$(pkbuild_dir "$aur")" || {
             echo "=> $0: ERROR: could not clone https://github.com/janesser/signal-tauri.git" >&2
+            return 1
+        }
+        # optional pinned commit — HEAD is WIP and may not build, so pin for a stable artifact
+        [ -n "${TAURI_REV:-}" ] && git -C "$(pkbuild_dir "$aur")" checkout "$TAURI_REV" || {
+            log "ERROR: could not checkout $TAURI_REV"
             return 1
         }
     else

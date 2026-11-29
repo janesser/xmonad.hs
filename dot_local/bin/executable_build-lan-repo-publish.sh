@@ -142,13 +142,17 @@ fi
 log "repo.db regenerated ($(ls "$REPO_DIR"/*.pkg.tar.zst | wc -l) artifact(s) on disk)"
 
 # --- sync to the Pi ---------------------------------------------------------------------
-echo "=> $0: rsyncing repo to pi@$PI_HOST:$PI_DIR"
-# the Pi's SSH listener is on 6622 (myfritz), not the default 22
-rsync -a --delete -e "ssh -p 6622" "$REPO_DIR/" "$PI_USER@$PI_HOST:$PI_DIR/" || {
+echo "=> $0: rsyncing repo to $PI_USER@$PI_HOST:$PI_DIR (id: $PI_SSH_ID)"
+# the Pi is reached directly on its LAN name and the standard SSH port, with the
+# dedicated arch-build key. BatchMode so a missing/passphrase prompt fails fast
+# instead of stalling the run; IdentitiesOnly so no agent/other keys are tried first.
+rsync -a --delete \
+    -e "ssh -i $PI_SSH_ID -o IdentitiesOnly=yes -o BatchMode=yes -p $PI_PORT" \
+    "$REPO_DIR/" "$PI_USER@$PI_HOST:$PI_DIR/" || {
     log "ERROR: rsync to the Pi failed"
     exit 1
 }
-echo "=> $0: repo synced to pi@$PI_HOST:$PI_DIR"
+echo "=> $0: repo synced to $PI_USER@$PI_HOST:$PI_DIR"
 
 # --- housekeeping ------------------------------------------------------------------------
 # mark what was last built ($BUILD_DIR/<pkg>/.last-built-pkgver, with a stash copy that
