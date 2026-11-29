@@ -112,14 +112,6 @@ done
     exit 0
 }
 
-# --- 2. retire the dead SYCL text backend (idempotent one-time cleanup) -----#
-# llama-sycl.service (the old Intel SYCL backend on :8082) is retired: the box
-# no longer has an Intel GPU. Remove any leftover unit so it cannot start and
-# hold :8082 (the port now belongs to the card-2 little brother).
-if [ -f /etc/systemd/system/llama-sycl.service ]; then
-    sudo systemctl disable --now llama-sycl 2>/dev/null || true
-fi
-
 # --- 3. install each unit, enable, and (maybe) start ------------------------
 for entry in "${BACKENDS[@]}"; do
     # Same config table as the loop above; $(printf %q ...) clears the taint chain on

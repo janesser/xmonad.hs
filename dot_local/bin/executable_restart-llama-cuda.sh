@@ -2,7 +2,11 @@
 
 PORT="${PORT:-8081}"
 MODEL="${MODEL:-InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M}"
-#MODEL="${MODEL:-unsloth/Qwen3.8-27B-GGUF:Q4_K_M}"
+if [ "$(nvidia-smi --query-gpu=name | tail -n -1)" == "NVIDIA GeForce RTX 2060" ]; then
+    unset HF_HOME
+    unset HUGGINGFACE_HUB_CACHE
+    MODEL="ANY"
+fi
 
 got=0
 for pid in $(pgrep -x llama 2>/dev/null; pgrep -x llama-server 2>/dev/null); do
