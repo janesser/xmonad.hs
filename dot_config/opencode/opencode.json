@@ -42,15 +42,15 @@
             "output": 8192
           }
         },
-        "glm-4.7-flash": {
-          "modelID": "unsloth/GLM-4.7-Flash-GGUF:Q4_K_M",
+        "gigachat-4-37b": {
+          "modelID": "ai-sage/GigaChat4-37B-A4B-GGUF:Q4_K_M",
           "capabilities": {
-            "tools": true,
+            "tools": false,
             "input": ["text"],
             "output": ["text"]
           },
           "limit": {
-            "context": 202752,
+            "context": 1048576,
             "output": 8192
           }
         },
@@ -90,8 +90,56 @@
             "output": 8192
           }
         },
-        "thinklite-27b": {
-          "modelID": "Sparset/Thinklite-27B-GGUF:Q4_K_M",
+        "huihui-qwythos-9b": {
+          "modelID": "huihui-ai/Huihui-Qwythos-9B-Claude-Mythos-5-1M-abliterated-GGUF:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 8192
+          }
+        },
+        "inkling-2-mini": {
+          "modelID": "unsloth/Inkling-2-Mini-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 8192
+          }
+        },
+        "lfm3-1.7b": {
+          "modelID": "LiquidAI/LFM3-1.7B-GGUF:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "muse-glimmer-30b": {
+          "modelID": "unsloth/Muse-Glimmer-30B-GGUF:Q4_K_XL",
+          "capabilities": {
+            "tools": false,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "nesi2-mtp": {
+          "modelID": "nesilabs/Nesi2:MTP",
           "capabilities": {
             "tools": false,
             "input": ["text"],
@@ -114,8 +162,8 @@
             "output": 8192
           }
         },
-        "lfm3-1.7b": {
-          "modelID": "LiquidAI/LFM3-1.7B-GGUF:Q8_0",
+        "qwen3.8-27b": {
+          "modelID": "unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
           "capabilities": {
             "tools": false,
             "input": ["text"],
@@ -126,8 +174,8 @@
             "output": 8192
           }
         },
-        "nesi2-mtp": {
-          "modelID": "nesilabs/Nesi2:MTP",
+        "qwen3-vl-4b": {
+          "modelID": "Qwen/Qwen3-VL-4B-Instruct-GGUF:Q8_0",
           "capabilities": {
             "tools": false,
             "input": ["text"],
