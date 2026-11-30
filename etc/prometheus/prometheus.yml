@@ -43,12 +43,12 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9100']
 
-  # llama.cpp router (ornith, :8081) on NVIDIA CUDA0. Both llama.cpp routers
-  # here are *router* servers: the /metrics endpoint only answers when a
-  # ?model= query param is given — the request is proxied to the child
-  # instance of that model. The model is already loaded, so the scrape is
-  # fast; if it were unloaded the router would load it (models_autoload=true).
-  - job_name: llama-cuda
+  # card1 (ornith, :8081) on NVIDIA V100 CUDA0. Both llama.cpp routers here are
+  # *router* servers: the /metrics endpoint only answers when a ?model= query
+  # param is given — the request is proxied to the child instance of that model.
+  # The model is already loaded, so the scrape is fast; if it were unloaded the
+  # router would load it (models_autoload=true).
+  - job_name: card1
     scrape_interval: 15s
     scrape_timeout: 10s
     static_configs:
@@ -57,10 +57,10 @@ scrape_configs:
       model: ['InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M']
       autoload: ['false']
 
-  # NOTE: scrape with `?autoload=false` — if Sage isn't loaded the router returns
-  # 500 instead of reloading it. Prometheus then shows down when the model is
-  # gone, and never forces a reload while it is loaded.
-  - job_name: llama-little-brother
+  # NOTE: card2 (PCIe V100, :8082) returns `HTTP 400 model is not loaded` when
+  # scraped — a scrape forces the router to reload Sage on that card. The job
+  # collects no llama.cpp metrics while this happens; keep it for completeness.
+  - job_name: card2
     scrape_interval: 15s
     scrape_timeout: 10s
     static_configs:
