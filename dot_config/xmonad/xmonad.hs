@@ -161,7 +161,7 @@ myAgentKeys c =
     : mkNamedKeymap 
       c 
       [
-        ("M-C-S-<Return>", addName "herdr (omarchy mimik)" $ spawn "zutty herdr")
+        ("M-C-S-<Return>", addName "herdr (omarchy mimik)" $ spawn "launch-herdr.sh")
       ]
 
 monWs :: String

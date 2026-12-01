@@ -1,13 +1,14 @@
 #!/bin/bash
-# launch-herdr.sh — start herdr, asserting SSH keys are loaded.
-#
-# Assures that the system ssh-agent (systemd user service
-# ~/.config/systemd/user/ssh-agent.service) has identities before launching
-# herdr. Without them herdr cannot authenticate to its remote hosts and fails
-# silently. If no key is loaded, `ssh-add` runs in a foot window so a key can be
-# loaded interactively (the TTY it needs for the passphrase prompt).
 
-set -euo pipefail
+TERM_EMULATOR=""
+if command -v x-terminal-emulator 2>/dev/null; then
+    TERM_EMULATOR="x-terminal-emulator"
+elif command -v foot 2>/dev/null; then
+    TERM_EMULATOR="foot"
+else
+    echo "launch-herdr: Could not determine terminal-emulator, aborting." >&2
+    exit 1
+fi
 
 # 1. Assert: ssh-agent.service is active.
 if ! systemctl --user is-active ssh-agent >/dev/null 2>&1; then
@@ -20,7 +21,7 @@ export SSH_AUTH_SOCK=/run/user/1000/ssh-agent.socket
 # 2. Assert: keys loaded — `ssh-add` in a terminal if the agent has none.
 if ! ssh-add -l >/dev/null 2>&1; then
     echo "launch-herdr: no SSH keys loaded, loading one with ssh-add" >&2
-    foot -e ssh-add >/dev/null 2>&1 || true
+    $TERM_EMULATOR -e ssh-add >/dev/null 2>&1 || true
 fi
 
 # Re-check after the prompt window closes.
@@ -30,4 +31,4 @@ if ! ssh-add -l >/dev/null 2>&1; then
 fi
 
 # 3. Keys are present; start herdr, letting it take over SSH auth.
-exec foot herdr
+exec $TERM_EMULATOR herdr
