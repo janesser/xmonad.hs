@@ -1,0 +1,11 @@
+{
+  "autoRestore": true,
+  "autoRestoreSettleMs": 2500,
+  "agentResume": true,
+  "agentResumeCommands": {},
+  "notify": {
+    "onSave": false,
+    "onAutoSave": false,
+    "onRestore": true
+  }
+}

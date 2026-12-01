@@ -28,3 +28,21 @@ if command -v herdr >/dev/null 2>&1 && [ -d "$HOME/.config/opencode" ]; then
 else
     echo "⏭️  No OpenCode config on $(hostname) — skipping herdr-OpenCode integration."
 fi
+
+# --- herdr-resurrect --------------------------------------------------------
+# Snapshot + restore workspaces, tabs, panes, cwd, running programs and agents
+# after a crash or reboot (tmux-resurrect for herdr). `herdr plugin install` is
+# idempotent — safe to run on every apply. Settings and the program allowlist
+# are rendered by chezmoi from dot_config/herdr/plugins/config/..., so this only
+# installs the plugin code itself; the rest comes from the box's config.
+if command -v herdr >/dev/null 2>&1; then
+    echo "🔌 Installing herdr-resurrect plugin on $(hostname)."
+    if ! herdr plugin install ntindle/herdr-resurrect --yes >/dev/null 2>&1; then
+        echo "⚠️  herdr plugin install ntindle/herdr-resurrect failed — run it by hand:"
+        echo "     herdr plugin install ntindle/herdr-resurrect"
+    else
+        echo "✅ herdr-resurrect plugin installed on $(hostname)."
+    fi
+else
+    echo "⏭️  No herdr on $(hostname) — skipping herdr-resurrect plugin."
+fi
