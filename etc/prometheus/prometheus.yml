@@ -49,8 +49,8 @@ scrape_configs:
   # The model is already loaded, so the scrape is fast; if it were unloaded the
   # router would load it (models_autoload=true).
   - job_name: card1
-    scrape_interval: 15s
-    scrape_timeout: 10s
+    scrape_interval: 1s
+    scrape_timeout: 1s
     static_configs:
       - targets: ['127.0.0.1:8081']
     params:
@@ -61,8 +61,8 @@ scrape_configs:
   # scraped — a scrape forces the router to reload Sage on that card. The job
   # collects no llama.cpp metrics while this happens; keep it for completeness.
   - job_name: card2
-    scrape_interval: 15s
-    scrape_timeout: 10s
+    scrape_interval: 1s
+    scrape_timeout: 1s
     static_configs:
       - targets: ['127.0.0.1:8082']
     params:

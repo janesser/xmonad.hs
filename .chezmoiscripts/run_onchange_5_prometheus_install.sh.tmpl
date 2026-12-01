@@ -6,7 +6,7 @@
 # the new scrape configuration.
 #
 # Input:
-#   etc/prometheus/prometheus.yml     the config to install (root:root, 0644)
+#   {{ include "etc/prometheus/prometheus.yml" | sha256sum }}     the config to install (root:root, 0644)
 #
 # Deploys to:
 #   /etc/prometheus/prometheus.yml    (0644 root:root)
