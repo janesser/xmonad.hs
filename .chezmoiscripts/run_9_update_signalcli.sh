@@ -13,7 +13,8 @@ log_ok()   { echo "[OK]   $*"; }
 log_warn() { echo "[WARN] $*"; }
 log_error(){ echo "[ERROR] $*"; }
 
-
+# TODO there is a potentially insufficient java version to be checked
+## sudo archlinux-java get
 VERSION_INSTALLED=$(signal-cli --version 2>/dev/null | grep -oE '[0-9.]+' | head -1 || true)
 # [ -z "$VERSION_INSTALLED" ] && { log_warn "Could not resolve the installed signal-cli version."; exit 0; }
 
