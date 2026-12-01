@@ -69,6 +69,8 @@ o.bind("SUPER + SHIFT + CTRL + H", "Keybindings (herdr)", "omarchy-menu-herdr-ke
 
 o.bind("SUPER + SHIFT + L", "Lock system", "omarchy-system-lock")
 
+o.bind("PRINT", "Screenshot", "omarchy-capture-screenshot")
+
 -- https://wiki.archlinux.de/title/XKB#Umlaute_(normale_Definition)
 o.bind("CTRL + odiaeresis", "Clipboard manager", "omarchy-shell shell toggle omarchy.clipboard")
 
