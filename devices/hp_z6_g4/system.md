@@ -3,8 +3,9 @@
 CPU: Intel(R) Xeon(R) Gold 5122 CPU @ 3.60GHz
 RAM: Currently 16GB DDR4-2666 MT/s ?
 
-https://en.wikipedia.org/wiki/List_of_Intel_Xeon_processors_(Skylake-based)#Xeon_Gold_(quad_processor)
-https://www.youtube.com/watch?v=7uORDCAQ2ZI
+<https://en.wikipedia.org/wiki/List_of_Intel_Xeon_processors_(Skylake-based)#Xeon_Gold_(quad_processor)>
+
+<https://www.youtube.com/watch?v=7uORDCAQ2ZI>
 
     # forget about decode-dimms
     $ inxi -mx
