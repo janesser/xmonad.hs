@@ -5,10 +5,9 @@
 #
 # Little brother — llama.cpp text backend on card 2 (PCIe V100), [::]:8082. The "always
 # up" second text backend: small auxiliary model, text backend, 24/7 (sub-agent work,
-# cheap/fast tasks, image-batch operator). Its model is read from ~/.config/card2/
-# little-brother.model (default InternScience/Sage-A1.5-Q4_K_M-GGUF) by the launcher;
-# this unit sets MODEL=ANY so `--models-max 1` is passed instead — i.e. the server keeps
-# whatever model it has cached and never blocks on a new download.
+# cheap/fast tasks, image-batch operator). The launcher reads the model from the
+# MODEL= env var; this unit sets MODEL=ANY so `--models-max 1` is passed instead — i.e.
+# the server keeps whatever model it has cached and never blocks on a new download.
 #
 # It is pinned to card 2 by UUID (never by global index — survives reordering) and runs
 # -dev CUDA0, so it never touches the 27B on CUDA0. It is a SEPARATE backend from

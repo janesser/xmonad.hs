@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "llama-cuda-card1/qwen3.8-27b",
+  "model": "llama-cuda-card1/caveling-2-mini",
   "providers": {
     "llama-cuda-card1": {
       "name": "Card 1 (:8081, V100 SXM2 CUDA0)",
@@ -9,15 +9,21 @@
         "baseURL": "http://cyberkleiber:8081/v1"
       },
       "models": {
-        "sage-a1.5": {
-          "modelID": "InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M",
+        "caveling-2-mini": {
+          "modelID": "caveman-so/caveling-2-mini-GGUF:Q4_K_M",
           "capabilities": {
-            "tools": true,
-            "input": ["text"],
-            "output": ["text"]
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "limit": {
-            "context": 262144,
+            "context": 1048576,
             "output": 8192
           }
         }
@@ -33,129 +39,14 @@
         "sage-a1.5": {
           "modelID": "InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M",
           "capabilities": {
-            "tools": true,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "gigachat-4-37b": {
-          "modelID": "ai-sage/GigaChat4-37B-A4B-GGUF:Q4_K_M",
-          "capabilities": {
             "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 1048576,
-            "output": 8192
-          }
-        },
-        "gemma-4-26b": {
-          "modelID": "unsloth/gemma-4-26B-A4B-it-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "gemma-4-e2b": {
-          "modelID": "unsloth/gemma-4-E2B-it-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "gemma-4-e4b": {
-          "modelID": "unsloth/gemma-4-E4B-it-GGUF:Q4_K_XL",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "huihui-qwythos-9b": {
-          "modelID": "huihui-ai/Huihui-Qwythos-9B-Claude-Mythos-5-1M-abliterated-GGUF:Q8_0",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 1048576,
-            "output": 8192
-          }
-        },
-        "inkling-2-mini": {
-          "modelID": "unsloth/Inkling-2-Mini-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 1048576,
-            "output": 8192
-          }
-        },
-        "lfm3-1.7b": {
-          "modelID": "LiquidAI/LFM3-1.7B-GGUF:Q8_0",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "muse-glimmer-30b": {
-          "modelID": "unsloth/Muse-Glimmer-30B-GGUF:Q4_K_XL",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "nesi2-mtp": {
-          "modelID": "nesilabs/Nesi2:MTP",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "ornith-1.5-35b": {
-          "modelID": "ornith-ai/Ornith-1.5-35B-A3B-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "limit": {
             "context": 262144,
@@ -166,8 +57,13 @@
           "modelID": "unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
           "capabilities": {
             "tools": false,
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "limit": {
             "context": 262144,
@@ -175,11 +71,49 @@
           }
         },
         "qwen3-vl-4b": {
+          "modelID": "Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen3-vl-4b-q8": {
           "modelID": "Qwen/Qwen3-VL-4B-Instruct-GGUF:Q8_0",
           "capabilities": {
             "tools": false,
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen3-vl-4b-heretic": {
+          "modelID": "DreamFast/Qwen3-VL-4b-Heretic-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "limit": {
             "context": 262144,
@@ -190,11 +124,152 @@
           "modelID": "User954738/open_steuerllm-Q4_K_M-GGUF:Q4_K_M",
           "capabilities": {
             "tools": false,
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "limit": {
             "context": 32768,
+            "output": 8192
+          }
+        },
+        "caveling-2-mini": {
+          "modelID": "caveman-so/caveling-2-mini-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 8192
+          }
+        },
+        "huihui-neohorse-1-4b": {
+          "modelID": "huihui-ai/Huihui-NeoHorse-1-4B-abliterated-GGUF:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "huihui-qwythos-9b": {
+          "modelID": "huihui-ai/Huihui-Qwythos-9B-Claude-Mythos-5-1M-abliterated-GGUF:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 8192
+          }
+        },
+        "nesi2-mtp": {
+          "modelID": "nesilabs/Nesi2:MTP",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "ornith-1.5-35b": {
+          "modelID": "ornith-ai/Ornith-1.5-35B-A3B-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "gemma-4-26b": {
+          "modelID": "unsloth/gemma-4-26B-A4B-it-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "gemma-4-e2b": {
+          "modelID": "unsloth/gemma-4-E2B-it-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "gemma-4-e4b": {
+          "modelID": "unsloth/gemma-4-E4B-it-GGUF:Q4_K_XL",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
             "output": 8192
           }
         }
