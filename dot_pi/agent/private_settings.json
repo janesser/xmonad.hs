@@ -11,7 +11,7 @@
   "lastChangelogVersion": "1.7.0",
   "theme": "dark",
   "defaultProvider": "crossbar-llamacpp-cyberkleiber-fritz-box-8081",
-  "defaultModel": "unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
+  "defaultModel": "caveman-so/caveling-2-mini-GGUF:Q4_K_M",
   "defaultThinkingLevel": "medium",
   "hideThinkingBlock": true,
   "compaction": {
