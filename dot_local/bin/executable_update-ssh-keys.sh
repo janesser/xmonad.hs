@@ -1,5 +1,6 @@
 #!/bin/bash
 # update-ssh-keys.sh — guided SSH key renewal (user keys only, never /etc/ssh).
+# Spec: chezmoi repo discoveries/ssh-key-rotation.md (mutual reference).
 # Triggered when the active user key fails type conformance or age > 90 days.
 # Usage: --check | --fleet | interactive (default)
 set -euo pipefail
