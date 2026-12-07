@@ -107,11 +107,14 @@ done
 gh_ok=0
 if github_sel; then
   if gh auth status >/dev/null 2>&1; then
-    confirm "  add new key to GitHub account?" && {
-      gh api user/keys --method POST -f title="ssh-renewal@$(hostname) $(date +%F)" -f key="$(cat "${newpriv}.pub")" >/dev/null 2>&1 \
-        && { echo "github fp=$new_fp date=$stamp" >> "$STATE"; gh_ok=1; log "  + GitHub account key added"; } \
-        || warn "  x GitHub add failed (needs admin:public_key scope)";
-    }
+    existing=$(gh api user/keys --jq '.[].key' 2>/dev/null | while read -r k; do ssh-keygen -lf <(echo "$k") 2>/dev/null | awk '{print $2}'; done | grep -cF "$new_fp" || true)
+    if [ "${existing:-0}" != 0 ]; then gh_ok=1; log "  github already has this key (fp $new_fp)"; else
+      confirm "  add new key to GitHub account?" && {
+        gh api user/keys --method POST -f title="ssh-renewal@$(hostname) $(date +%F)" -f key="$(cat "${newpriv}.pub")" >/dev/null 2>&1 \
+          && { echo "github fp=$new_fp date=$stamp" >> "$STATE"; gh_ok=1; log "  + GitHub account key added"; } \
+          || warn "  x GitHub add failed (needs admin:public_key scope)";
+      }
+    fi
   else log "  github skipped - 'gh' not authenticated here; add new pub manually"; fi
 fi
 log ""; log "decommission old key $old_fp (fingerprint match)..."
