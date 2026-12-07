@@ -100,7 +100,7 @@ for h in "${HOSTS[@]:-}"; do
   if remote_auth=$(timeout 20 ssh -o BatchMode=yes "$h" 'cat ~/.ssh/authorized_keys 2>/dev/null'); then
     printf '%s\n' "$remote_auth" | grep -qF -- "$pub_line" || timeout 20 ssh -o BatchMode=yes "$h" 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys' < "${newpriv}.pub"
   fi
-  if timeout 20 ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$newpriv" "$h" 'hostname' >/dev/null 2>&1; then
+  if timeout 30 ssh -o IdentitiesOnly=yes -i "$newpriv" "$h" 'hostname' >/dev/null 2>&1; then
     ok_hosts+=("$h"); echo "host $h fp=$new_fp date=$stamp" >> "$STATE"; log "  + $h propagated + verified"
   else warn "  x $h failed - old key kept here"; fail_hosts+=("$h"); fi
 done
