@@ -31,4 +31,7 @@ if ! ssh-add -l >/dev/null 2>&1; then
 fi
 
 # 3. Keys are present; start herdr, letting it take over SSH auth.
-exec $TERM_EMULATOR herdr
+#    Use -e so the terminal emulator treats 'herdr' as a command instead of a
+#    shell: zutty otherwise validates the argument against /etc/shells, fails
+#    for herdr, and unsets SHELL — which is why new panes fell back to /bin/sh.
+exec $TERM_EMULATOR -e herdr
