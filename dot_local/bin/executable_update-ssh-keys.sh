@@ -91,6 +91,17 @@ mv "$tmppriv" "$newpriv"; mv "${tmppriv}.pub" "${newpriv}.pub"
 new_fp=$(fp_of "${newpriv}.pub")
 mkdir -p "${STATE%/*}"
 old_fp="$([ -f "$ATTIC/old_${attic_ts}.pub" ] && fp_of "$ATTIC/old_${attic_ts}.pub")"
+# open the new key in ssh-agent so propagation needs no per-command TTY passphrase prompts
+if ! ssh-add "$newpriv" >/dev/null 2>&1; then
+  warn "could not add new key to ssh-agent (passphrase required) - run: ssh-add $newpriv, then re-run or finish propagation manually"
+  log "skipping propagation + GitHub + decommission for safety"
+  exit 1
+fi
+if ! ssh-add -l 2>/dev/null | grep -qF "$(fp_of "${newpriv}.pub")"; then
+  warn "ssh-agent does not list the new key - propagation skipped for safety"
+  log "skipping propagation + GitHub + decommission"
+  exit 1
+fi
 log "new key fp: $new_fp (old archived in attic, fp $old_fp)"
 ok_hosts=(); fail_hosts=()
 for h in "${HOSTS[@]:-}"; do
@@ -98,9 +109,9 @@ for h in "${HOSTS[@]:-}"; do
   confirm "  propagate to $h? (append pub + test)" || { fail_hosts+=("$h"); continue; }
   pub_line="$(cat "${newpriv}.pub")"
   if remote_auth=$(timeout 20 ssh -o BatchMode=yes "$h" 'cat ~/.ssh/authorized_keys 2>/dev/null'); then
-    printf '%s\n' "$remote_auth" | grep -qF -- "$pub_line" || timeout 20 ssh -o BatchMode=yes "$h" 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys' < "${newpriv}.pub"
+    printf '%s\n' "$remote_auth" | grep -qF -- "$pub_line" || timeout 20 ssh-copy-id -i "${newpriv}.pub" -o BatchMode=yes "$h" >/dev/null
   fi
-  if timeout 30 ssh -o IdentitiesOnly=yes -i "$newpriv" "$h" 'hostname' >/dev/null 2>&1; then
+  if timeout 30 ssh -o BatchMode=yes "$h" 'hostname' >/dev/null 2>&1; then
     ok_hosts+=("$h"); echo "host $h fp=$new_fp date=$stamp" >> "$STATE"; log "  + $h propagated + verified"
   else warn "  x $h failed - old key kept here"; fail_hosts+=("$h"); fi
 done
