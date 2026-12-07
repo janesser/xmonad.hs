@@ -83,7 +83,7 @@ if ssh-keygen -y -P '' -f "$tmppriv" >/dev/null 2>&1; then
 fi
 chmod 600 "$tmppriv"; chmod 644 "${tmppriv}.pub"
 # generation succeeded — only now archive the old key and install the new one
-if [ -f "$active" ] && [ "$active" != "$newpriv" ]; then
+if [ -f "$active" ]; then
   mv "$active" "$ATTIC/old_${attic_ts}" 2>/dev/null || true
   [ -f "$pub" ] && mv "$pub" "$ATTIC/old_${attic_ts}.pub" 2>/dev/null || true
 fi
