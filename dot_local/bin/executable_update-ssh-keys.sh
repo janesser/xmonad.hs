@@ -19,8 +19,8 @@ first_type(){ local t; t=$(recommended | awk '{print $1}'); case "$t" in p-384|p
 default_key(){ echo "$SSH_DIR/$(key_name "$(first_type)")"; }
 hosts(){ [ -f "$CONF/select" ] && grep -E '^\s*host\s+' "$CONF/select" | awk '{print $2}'; true; }
 github_sel(){ [ -f "$CONF/select" ] && grep -qE '^\s*github\s+yes\s*$' "$CONF/select"; }
-status_only=false; fleet_mode=false
-case "${1:-}" in --check) status_only=true ;; --fleet) fleet_mode=true ;; esac
+status_only=false; fleet_mode=false; force=false
+case "${1:-}" in --check) status_only=true ;; --fleet) fleet_mode=true ;; --force) force=true ;; esac
 rec=$(recommended)
 active="$(default_key)"
 if [ ! -f "$active" ]; then
@@ -42,7 +42,8 @@ _ok=0; for t in $rec; do t=$(normalize "$t"); [ "$tnow" = "$t" ] && _ok=1 && bre
 [ "$_ok" = 0 ] && reasons+=("type $tnow (recommended: $rec)")
 [ "$age" -gt "$MAX_AGE" ] && reasons+=("age ${age}d (limit ${MAX_AGE}d)")
 log "active user key: $active (type $tnow, ${age}d old, fp $(fp_of "$pub"))"
-if [ -z "${reasons[*]}" ]; then log "ok: conforms and fresh"; exit 0; fi
+if [ -z "${reasons[*]}" ] && ! $force; then log "ok: conforms and fresh"; exit 0; fi
+if $force && [ -z "${reasons[*]}" ]; then warn "--force: no criteria matched, rotating anyway"; fi
 for r in "${reasons[@]}"; do warn "renewal due: $r"; done
 if $status_only; then exit 1; fi
 if $fleet_mode; then
@@ -72,19 +73,21 @@ stamp=$(date +%Y%m%d%H%M%S)
 attic_ts=$stamp
 rec="$(first_type)"
 newpriv="$(default_key)"
+tmppriv="${SSH_DIR}/.renewal-tmp-${stamp}"
 mkdir -p "$ATTIC"
-# archive the old key NOW (recoverable from attic) so generation never overwrites in place
-if [ -f "$active" ]; then
-  mv "$active" "$ATTIC/old_${attic_ts}" 2>/dev/null || true
-  [ -f "$pub" ] && mv "$pub" "$ATTIC/old_${attic_ts}.pub" 2>/dev/null || true
-fi
-log "generating $rec key at $newpriv (passphrase required):"
-case "$rec" in ecdsa) ssh-keygen -t ecdsa -b 384 -a 64 -C "renewal@$(hostname) $(date +%F)" -f "$newpriv" -q </dev/tty ;; *) ssh-keygen -t "$rec" -a 64 -C "renewal@$(hostname) $(date +%F)" -f "$newpriv" -q </dev/tty ;; esac || die "generation failed (no TTY? run interactively)"
-if ssh-keygen -y -P '' -f "$newpriv" >/dev/null 2>&1; then
+log "generating $rec key (passphrase required) — target: $newpriv"
+case "$rec" in ecdsa) ssh-keygen -t ecdsa -b 384 -a 64 -C "renewal@$(hostname) $(date +%F)" -f "$tmppriv" -q </dev/tty ;; *) ssh-keygen -t "$rec" -a 64 -C "renewal@$(hostname) $(date +%F)" -f "$tmppriv" -q </dev/tty ;; esac || { rm -f "$tmppriv" "${tmppriv}.pub"; die "generation failed (no TTY? run interactively)"; }
+if ssh-keygen -y -P '' -f "$tmppriv" >/dev/null 2>&1; then
   warn "new key has NO passphrase"
   confirm "Continue anyway?" || die "aborted by user"
 fi
-chmod 600 "$newpriv"; chmod 644 "${newpriv}.pub"
+chmod 600 "$tmppriv"; chmod 644 "${tmppriv}.pub"
+# generation succeeded — only now archive the old key and install the new one
+if [ -f "$active" ] && [ "$active" != "$newpriv" ]; then
+  mv "$active" "$ATTIC/old_${attic_ts}" 2>/dev/null || true
+  [ -f "$pub" ] && mv "$pub" "$ATTIC/old_${attic_ts}.pub" 2>/dev/null || true
+fi
+mv "$tmppriv" "$newpriv"; mv "${tmppriv}.pub" "${newpriv}.pub"
 new_fp=$(fp_of "${newpriv}.pub")
 mkdir -p "${STATE%/*}"
 old_fp="$([ -f "$ATTIC/old_${attic_ts}.pub" ] && fp_of "$ATTIC/old_${attic_ts}.pub")"
