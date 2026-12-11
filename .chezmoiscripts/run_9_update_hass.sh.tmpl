@@ -19,7 +19,7 @@ IMAGE=docker.io/homeassistant/home-assistant:stable
 CNAME=homeassistant
 
 podman pull "${IMAGE}" || { echo "⚠️  pull failed; keeping current image."; exit 0; }
-podman image prune -af
+#podman image prune -af
 
 # NOTE: podman's --format uses Go-template syntax; escape the braces for
 # chezmoi's template pass (same idiom as run_onchange_auto_poweroff_*).
