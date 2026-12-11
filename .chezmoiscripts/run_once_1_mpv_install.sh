@@ -1,5 +1,10 @@
 #!/bin/bash
 
+if [ "$(hostname)" != "lincopta" ]; then
+    echo "⏭️  $(hostname) is not lincopta — mpv flatpak install is lincopta-only."
+    exit 0
+fi
+
 if command -v mpv; then
     echo you have a mpv, reinstalling to potentially have the same/newer version.
 fi
