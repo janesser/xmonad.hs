@@ -8,6 +8,7 @@
 
 Cmnd_Alias PACKAGES = \
     /usr/bin/apt, \
+    /usr/bin/apt-get, \
     /usr/bin/add-apt-repository, \
     /usr/bin/nala, \
     /usr/bin/snap, \
