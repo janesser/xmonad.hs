@@ -24,7 +24,8 @@ if command -v pacman >/dev/null; then
     sudo pacman -S --noconfirm \
         hylki-bin \
         rencal-bin \
-        signal-tauri-bin
+        signal-tauri-bin \
+        zapfast-bin
 else
     echo not installing with pacman here.
 fi
