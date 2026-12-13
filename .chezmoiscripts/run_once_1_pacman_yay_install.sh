@@ -1,8 +1,7 @@
 #!/bin/bash
 
-set -uo pipefail
-
 if command -v pacman >/dev/null; then
+    sudo pacman -Syy
     sudo pacman -S --noconfirm \
         signal-desktop \
         nextcloud-client \
@@ -14,7 +13,9 @@ if command -v pacman >/dev/null; then
         librewolf
 
     if ! grep raspberrypi /etc/pacman.conf; then
-        sudo install etc/pacman.conf /etc/pacman.conf
+        echo installing lan-repo
+        DISTRO="$(lsb_release -i|awk '{print $3;}')"
+        sudo install "$CHEZMOI_SOURCE_DIR/etc/pacman.conf.$DISTRO" /etc/pacman.conf
     else
         echo lan repo already configured.
     fi
@@ -23,7 +24,6 @@ if command -v pacman >/dev/null; then
     sudo pacman -S --noconfirm \
         hylki-bin \
         rencal-bin \
-        vscodium-bin \
         signal-tauri-bin
 else
     echo not installing with pacman here.
@@ -44,5 +44,3 @@ if command -v omarchy >/dev/null; then
 else
     echo not installing omarchy plugins here.
 fi
-
-exit 0

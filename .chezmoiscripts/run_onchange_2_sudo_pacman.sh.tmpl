@@ -1,0 +1,29 @@
+#!/bin/bash
+# inputs hash: {{ print (include "etc/sudoers.d/pacman") | sha256sum }}
+
+DEST=/etc/sudoers.d/pacman
+SRC="${CHEZMOI_SOURCE_DIR:-.}/etc/sudoers.d/pacman"
+
+command -v pacman || exit 0
+
+# Consent gate: never prompt without a TTY (fail closed for unattended runs).
+if [ ! -t 0 ]; then
+    echo "⚠️  No interactive terminal — cannot ask for consent."
+    echo "   Install manually:"
+    echo "     sudo install -o root -g root -m 0440 etc/sudoers.d/pacman /etc/sudoers.d/pacman"
+    echo "     sudo visudo -cf /etc/sudoers.d/pacman"
+    exit 1
+fi
+
+echo "Installing the pacman drop-in: ${DEST}"
+read -r -p "Continue? [y/N] " answer || true
+case "${answer}" in
+    [Yy]|[Yy][Ee][Ss]) : ;;
+    *) echo "Aborted (no confirmation)."; exit 0 ;;
+esac
+
+sudo install -o root -g root -m 0440 "${SRC}" "${DEST}"
+sudo visudo -cf "${DEST}"
+
+echo "✅ ${DEST} installed and validated."
+echo "Verify with: sudo -l"
