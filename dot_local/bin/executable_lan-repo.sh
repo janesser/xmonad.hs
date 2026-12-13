@@ -604,7 +604,7 @@ verify_repo() {
     done
     [ -f "$REPO_DIR/repo.db.tar.gz" ] || { log "VERIFICATION FAILED: no repo.db.tar.gz in $REPO_DIR"; return 1; }
     local pi_md5 host_md5
-    pi_md5="$(ssh -o ConnectTimeout=20 "$PI_USER@${PI_SSH_HOST:-raspberrypi}" "md5sum $PI_DIR/repo.db.tar.gz" 2>/dev/null | cut -d' ' -f1)"
+    pi_md5="$(ssh -i "$PI_SSH_ID" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -p "$PI_PORT" "$PI_USER@$PI_HOST" "md5sum $PI_DIR/repo.db.tar.gz" 2>/dev/null | cut -d' ' -f1)"
     if [ -z "$pi_md5" ]; then
         log "WARNING: could not verify the Pi's repo (ssh failed); assuming in sync"
     else
