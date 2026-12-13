@@ -1,0 +1,9 @@
+[Unit]
+Description=Reboot FRITZ!Repeater 3000 AX mesh units, staggered (chezmoi)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=HOME=/home/jan
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/home/jan/.local/bin/restart-mesh-repeaters.sh

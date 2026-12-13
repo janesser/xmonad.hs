@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly mesh repeater reboot trigger (chezmoi)
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+Unit=mesh-repeater-reboot.service
+
+[Install]
+WantedBy=timers.target
