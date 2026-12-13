@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# switch-ai-backend.sh {instruct|image} [opts]
+# switch-ai-backend.sh {instruct|image|image-qwen} [opts]
 #
 # Swap which backend holds the single V100 (32 GB). Only ONE workload holds it
 # at a time:
-#   * instruct -> llama.cpp CUDA backend  (:8081, ornith)  [llama-cuda.service, boot default]
-#   * image    -> sd.cpp (stable-diffusion.cpp) sd-cli, runs a batch file
+#   * instruct  -> llama.cpp CUDA backend  (:8081, ornith)  [llama-cuda.service, boot default]
+#   * image     -> sd.cpp (stable-diffusion.cpp) sd-cli, runs a batch file (Flux.3 pipeline)
+#   * image-qwen-> sd.cpp sd-cli, runs a batch file for the Qwen-Image-2.1-Turbo GGUF setup
+#                 (default image-mode text encoder: mradermacher Huihui-Qwen3.5-9B abliterated;
+#                  override with --llm / SD_LLM_OVERRIDE, or per-batch 'llm')
 #
 # vLLM-Omni (:8091) is retired — nothing runs on :8091. Olla (:40114) was never
 # installed: `dot_config/olla/config.yaml` was never rendered, the binary
@@ -20,7 +23,7 @@
 set -uo pipefail
 
 SUDO=(sudo systemctl)        # array: invoked as "${SUDO[@]}" so 'sudo systemctl' splits into 2 args
-                             # (system scope only — see route below)
+                                                                       # (system scope only — see route below)
 
 # The unit lives in jan's user scope (`~/.config/systemd/user/<unit>.service`) unless
 # only the system-scope file exists. Read which one from disk so `systemctl` can reach it.
@@ -54,10 +57,8 @@ restart_unit() {
         timeout 120 sudo systemctl restart "$1" 2>/dev/null || true
     fi
 }
-# sd-cli from the OLD clone (/home/jan/projs/stable-diffusion.cpp, HEAD 77b72a2)
-# — it has src/model/diffusion/flux3.hpp (Flux.3 `content_mode_blocks.*` naming)
-# and was built with -DGGML_CUDA=ON. Master's clone lacks Flux.3 support.
-SD_CLI="/home/jan/projs/stable-diffusion.cpp/build/bin/sd-cli"
+# sd-cli built with CUDA (sm_70) from this clone's build-cuda/
+SD_CLI="/home/jan/projs/stable-diffusion.cpp/build-cuda/bin/sd-cli"
 DEFAULT_DEADLINE=300   # seconds the image mode holds the V100 before auto-switch-back
 
 wait_ready() {
@@ -104,8 +105,8 @@ restore() {
   case "$who" in
     llama)
       restart_unit llama-cuda   # NOT start: the unit is RemainAfterExit 'active (exited)', so
-                                #   start is a no-op and won't relaunch the reaped orphan backend
-                                # (route: user scope via the session bus, system via sudo)
+                                 #   start is a no-op and won't relaunch the reaped orphan backend
+                                 # (route: user scope via the session bus, system via sudo)
       if wait_ready 8081; then echo "switch: llama.cpp backend healthy on :8081.";
       else echo "switch: llama.cpp not healthy on :8081." >&2; exit 1; fi
       ;;
@@ -115,15 +116,20 @@ restore() {
   esac
 }
 
-# run_image_batch BATCH DEADLINE: run the sd.cpp batch file. DEADLINE seconds is
+# run_image_batch BATCH DEADLINE LLM_OVERRIDE: run the sd.cpp batch file. DEADLINE seconds is
 # the hard cap for the WHOLE batch (per-call graceful SIGTERM at the deadline);
 # an early-complete batch returns immediately. Prints a JSON results array.
+#
+# If LLM_OVERRIDE is set, it takes precedence over the batch file's top-level 'llm'
+# (or its per-call 'llm'): swap text encoders for the whole batch without touching
+# the batch itself. Image mode defaults to the mradermacher Huihui-Qwen3.5-9B abliterated encoder when neither
+# --llm nor SD_LLM_OVERRIDE is passed; other modes leave the batch's own 'llm' in place.
 run_image_batch() {
   python3 - "$1" "$2" <<'PY'
 import json, os, signal, subprocess, sys, threading, time
 
 batch_path, deadline = sys.argv[1], float(sys.argv[2])
-SD = os.environ.get("SD_CLI_BIN", "/home/jan/projs/stable-diffusion.cpp/build/bin/sd-cli")
+SD = os.environ.get("SD_CLI_BIN", "/home/jan/projs/stable-diffusion.cpp/build-cuda/bin/sd-cli")
 
 with open(batch_path) as f:
     spec = json.load(f)
@@ -139,14 +145,17 @@ if not calls:
     sys.exit(2)
 
 ORDER = ["diffusion-model", "llm", "vae", "vae-format", "tokenizer",
-         "prompt", "seed", "steps", "guidance", "cfg-scale",
-         "width", "height", "flow-shift", "negative-prompt", "output"]
+         "prompt", "seed", "steps", "guidance", "cfg-scale", "sampling-method",
+         "sigmas", "width", "height", "flow-shift", "negative-prompt", "output"]
 
 def argv_for(call):
     out = dict(shared)
     out.update({k: v for k, v in call.items() if k != "output"})  # call overrides shared
     # standalone diffusion GGUF -> --diffusion-model (NOT --model; see leejet sd.cpp #2122)
     out["diffusion-model"] = out.pop("model")
+    # LLM override beats the batch file's llm, top-level or per-call.
+    if os.environ.get("SD_LLM_OVERRIDE"):
+        out["llm"] = os.environ["SD_LLM_OVERRIDE"]
     output = call.get("output")
     if not output:
         raise SystemExit("image-batch: each call must define 'output' (result location)")
@@ -202,16 +211,24 @@ PY
 usage() {
   cat >&2 <<EOF
 usage:
-  $0 instruct                 -> llama.cpp (:8081, ornith)
-  $0 image --batch FILE [--deadline SECONDS] [--no-evict]
-                              -> sd.cpp batch on the V100 (default deadline 300s)
+  \$0 instruct                 -> llama.cpp (:8081, ornith)
+  \$0 image --batch FILE [--deadline SECONDS] [--no-evict]
+  \$0 image-qwen --batch FILE [--deadline SECONDS] [--no-evict] [--llm PATH]
+                              -> sd.cpp batch for the Qwen-Image-2.1-Turbo GGUF setup;
+                                 the batch carries model/vae/llm itself (no default)
                               --no-evict: do NOT stop/restore the text backends
                               (card2-swap.sh uses this for card-2 batches)
+                              SD_LLM_OVERRIDE=<path>: swap the text encoder for the whole
+                              batch without editing the batch file (replaces 'llm').
+                              Image mode defaults to the mradermacher Huihui-Qwen3.5-9B abliterated encoder;
+                              pass --llm <path> or set SD_LLM_OVERRIDE to override it.
 
 image batch file (JSON): shared top-level flags + a 'calls' array; each call
 sets its prompt/params and MUST define 'output' (the result location). The
 top-level 'model' key is the standalone diffusion GGUF and is passed as
 --diffusion-model (NOT --model) so upstream sd.cpp loads the checkpoint.
+Qwen-Image-2.1-Turbo batches additionally set steps=8, cfg-scale=1.0,
+sampling-method=euler, sigmas=qwen-image-2.1-turbo (plus model/vae/llm).
   {
     "model":   "/path/to/diffusion.gguf",
     "llm":     "/path/to/text_encoder.gguf",
@@ -237,44 +254,63 @@ case "${1:-instruct}" in
       echo "switch: llama.cpp not healthy on :8081." >&2; exit 1
     fi
     ;;
-  image)
-    shift    # consume the 'image' subcommand token before parsing its options
+  image|image-qwen)
+    MODE="$1"; shift           # consume the subcommand token before parsing options
     BATCH=""
     DEADLINE="$DEFAULT_DEADLINE"
     NO_EVICT=0
+    LLM_OVERRIDE="${SD_LLM_OVERRIDE:-}"
     while [ $# -gt 0 ]; do
       case "$1" in
         --batch) BATCH="${2:-}"; shift 2 ;;
         --deadline) DEADLINE="${2:-}"; shift 2 ;;
         --no-evict) NO_EVICT=1; shift ;;
-        *) echo "image: unknown option: $1" >&2; usage; exit 2 ;;
+        --llm) LLM_OVERRIDE="${2:-}"; shift ;;
+        *) echo "$MODE: unknown option: $1" >&2; usage; exit 2 ;;
       esac
     done
-    if [ -z "$BATCH" ]; then echo "image: --batch FILE is required" >&2; usage; exit 2; fi
-    if [ ! -f "$BATCH" ]; then echo "image: batch file not found: $BATCH" >&2; exit 2; fi
+    if [ -z "$BATCH" ]; then echo "$MODE: --batch FILE is required" >&2; usage; exit 2; fi
+    if [ ! -f "$BATCH" ]; then echo "$MODE: batch file not found: $BATCH" >&2; exit 2; fi
     if ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$BATCH" 2>/dev/null; then
-      echo "image: batch file is not valid JSON" >&2; exit 2
+      echo "$MODE: batch file is not valid JSON" >&2; exit 2
     fi
     if ! command -v nvidia-smi >/dev/null 2>&1; then
-      echo "image: nvidia-smi not found — not an NVIDIA box; refusing" >&2; exit 1
+      echo "$MODE: nvidia-smi not found — not an NVIDIA box; refusing" >&2; exit 1
     fi
-    [ -x "$SD_CLI" ] || { echo "image: sd-cli not found at $SD_CLI" >&2; exit 1; }
+    [ -x "$SD_CLI" ] || { echo "$MODE: sd-cli not found at $SD_CLI" >&2; exit 1; }
+    if [ -n "$LLM_OVERRIDE" ]; then
+      # verify the override exists before running (cheap vs. a dead end mid-batch)
+      [ -e "$LLM_OVERRIDE" ] || { echo "$MODE: LLM override not found: $LLM_OVERRIDE" >&2; exit 2; }
+    fi
 
     WHO=""
     if [ "${NO_EVICT}" -eq 1 ]; then
-      echo "== sd.cpp image mode, --no-evict (shared card, deadline ${DEADLINE}s) =="
+      echo "== sd.cpp image mode ($MODE, --no-evict: shared card, deadline ${DEADLINE}s) =="
       echo "switch: --no-evict: leaving the llama-cuda backend on :8081 running."
     else
       WHO="$(is_active)"
-      echo "== switching to sd.cpp image mode (:V100, deadline ${DEADLINE}s) =="
+      echo "== switching to sd.cpp image mode ($MODE, :V100, deadline ${DEADLINE}s) =="
       stop_unit llama-cuda                              # stop the llama backend; frees the V100
-                                                        # (route: user scope via the session bus, system via sudo)
+                                                         # (route: user scope via the session bus, system via sudo)
       if [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader 2>/dev/null | tr -dc 0-9)" != 0 ] 2>/dev/null; then
         echo "switch: WARNING V100 still shows memory used — a non-text holder may hold it" >&2
       fi
     fi
 
-    RESULTS="$(run_image_batch "$BATCH" "$DEADLINE")"
+    # Default text encoder for the image mode only; qwen batches bring their own
+    # (Qwen3.5-9B abliterated) text encoder and are never overridden here.
+    if [ "$MODE" = "image" ] && [ -z "$LLM_OVERRIDE" ]; then
+      LLM_OVERRIDE="/media/sailor/huggingface/hub/models--mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF/blobs/ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3"
+      echo "switch: default text encoder = mradermacher Huihui-Qwen3.5-9B abliterated (Q8_0)"
+    fi
+    if [ -n "$LLM_OVERRIDE" ]; then
+      echo "switch: using text encoder override: $LLM_OVERRIDE"
+      [ -e "$LLM_OVERRIDE" ] || { echo "$MODE: LLM override not found: $LLM_OVERRIDE" >&2; exit 2; }
+    else
+      echo "switch: no text encoder override; batch 'llm' is used."
+    fi
+
+    RESULTS="$(SD_LLM_OVERRIDE="${LLM_OVERRIDE}" run_image_batch "$BATCH" "$DEADLINE")"
     BATCH_RC=$?             # capture BEFORE the echo, else it records echo's exit (0)
     echo "$RESULTS"
 
