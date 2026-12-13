@@ -1,0 +1,6 @@
+#!/bin/bash
+
+MANGOWC_CONFIG=~/.config/mango
+
+codium -n -w $MANGOWC_CONFIG
+chezmoi add -r $MANGOWC_CONFIG
