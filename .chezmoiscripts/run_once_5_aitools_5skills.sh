@@ -6,11 +6,13 @@ set -euo pipefail
 
 SKILL_NAME=chezmoi
 
+source "$CHEZMOI_SOURCE_DIR/commons/mise_assert-node.sh"
+
 # All nine skills of the bundle, each into its own directory in ~/.agents/skills/.
 # -a pi opencode : install only for Pi Agent and OpenCode (both read ~/.agents/skills/)
 # --copy         : copy files instead of symlinking them into other agents' directories
 # -s             : select a single skill by name
-npx --yes skills add git@github.com:janesser/chezmoi-skill.git \
+npx --yes skills add https://github.com/janesser/chezmoi-skill.git \
   -g -a pi opencode --copy -y \
   -s "${SKILL_NAME}-add" \
   -s "${SKILL_NAME}-apply" \

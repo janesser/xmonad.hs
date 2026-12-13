@@ -11,6 +11,13 @@
 
 set -euo pipefail
 
+if command -v apt-get; then
+    echo pursuing... fbtr64toolbox install assisted by apt-get
+else
+    echo "unsupported without apt-get (for now)"
+    exit 0
+fi
+
 VERSION="2.25.4"
 URL="https://github.com/MarcusRoeckrath/fbtr64toolbox/raw/main/fbtr64toolbox-${VERSION}.tar.bz2"
 DEST="${HOME}/.local/bin"

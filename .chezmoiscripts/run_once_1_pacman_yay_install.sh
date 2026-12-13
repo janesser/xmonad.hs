@@ -1,0 +1,48 @@
+#!/bin/bash
+
+set -uo pipefail
+
+if command -v pacman >/dev/null; then
+    sudo pacman -S --noconfirm \
+        signal-desktop \
+        nextcloud-client \
+        keepassxc \
+        helix \
+        rustdesk \
+        wakeonlan \
+        lazygit \
+        librewolf
+
+    if ! grep raspberrypi /etc/pacman.conf; then
+        sudo install etc/pacman.conf /etc/pacman.conf
+    else
+        echo lan repo already configured.
+    fi
+
+    sudo pacman -Syy
+    sudo pacman -S --noconfirm \
+        hylki-bin \
+        rencal-bin \
+        vscodium-bin \
+        signal-tauri-bin
+else
+    echo not installing with pacman here.
+fi
+
+if command -v yay >/dev/null; then
+    yay -Syy
+    yay -S --noconfirm \
+        cnrdrvcups-lb-bin \
+        rptui-bin
+else
+    echo not building with yay here.
+fi
+
+if command -v omarchy >/dev/null; then
+    omarchy plugin add https://github.com/jesusarchive/omarchy-dynamic-menu.git --enable --yes
+    omarchy plugin add https://github.com/TheMogli/ToDoma.git --enable --yes
+else
+    echo not installing omarchy plugins here.
+fi
+
+exit 0

@@ -29,17 +29,7 @@ if [ "$(hostname)" != "raspberrypi" ]; then
     exit 0
 fi
 
-# --- 1. Java 25+ --------------------------------------------------------------
-if ! command -v java &>/dev/null; then
-    log_error "Java is not installed. signal-cli requires Java 25+."
-    exit 1
-fi
-java_version=$(java -version 2>&1 | head -1 | sed -E 's/.*version "([0-9]+).*/\1/')
-if [ "$java_version" -lt 25 ]; then
-    log_error "Java 25+ required, found version $java_version."
-    exit 1
-fi
-log_ok "Java $java_version found."
+source "$CHEZMOI_SOURCE_DIR/commons/mise_assert-java.sh"
 
 VERSION_INSTALLED=""
 if command -v signal-cli &>/dev/null; then
