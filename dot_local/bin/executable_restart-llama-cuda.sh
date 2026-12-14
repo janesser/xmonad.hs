@@ -1,7 +1,7 @@
 #!/bin/bash
 
 PORT="${PORT:-8081}"
-MODEL="${MODEL:-InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M}"
+MODEL="${MODEL:-caveman-so/caveling-2-mini-GGUF:Q4_K_M}"
 if [ "$(nvidia-smi --query-gpu=name | tail -n -1)" == "NVIDIA GeForce RTX 2060" ]; then
     unset HF_HOME
     unset HUGGINGFACE_HUB_CACHE
