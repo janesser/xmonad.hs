@@ -2,7 +2,7 @@
 
 if command -v pacman >/dev/null; then
     sudo pacman -Syy
-    sudo pacman -S --noconfirm \
+    sudo pacman -S --noconfirm --needed \
         signal-desktop \
         nextcloud-client \
         keepassxc \
@@ -21,7 +21,7 @@ if command -v pacman >/dev/null; then
     fi
 
     sudo pacman -Syy
-    sudo pacman -S --noconfirm \
+    sudo pacman -S --noconfirm --needed \
         hylki-bin \
         rencal-bin \
         signal-tauri-bin \
@@ -32,7 +32,7 @@ fi
 
 if command -v yay >/dev/null; then
     yay -Syy
-    yay -S --noconfirm \
+    yay -S --noconfirm --needed \
         cnrdrvcups-lb-bin \
         rptui-bin
 else
@@ -45,3 +45,5 @@ if command -v omarchy >/dev/null; then
 else
     echo not installing omarchy plugins here.
 fi
+
+exit 0
