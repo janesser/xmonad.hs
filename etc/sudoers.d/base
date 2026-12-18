@@ -22,13 +22,11 @@ Cmnd_Alias BASE = \
     /usr/bin/sed, \
     /usr/bin/rm
 
-jan ALL=(root) NOPASSWD: BASE
+Cmnd_Alias PODMAN = \
+    /usr/bin/podman, \
+    /usr/bin/podman-compose \
+    /usr/local/bin/podman_socket_setup.sh \
 
-# --- cleanup wrapper (one password per invocation) -----------------------------
-Cmnd_Alias CLEANUP = /usr/local/bin/podman_socket_setup.sh
-
-# `timestamp_timeout=0` expires the sudo timestamp immediately after use, so a
-# password is requested again on every invocation of the command.
 Defaults!/usr/local/bin/podman_socket_setup.sh timestamp_timeout=0
 
-jan ALL=(root) CLEANUP
+jan ALL=(root) NOPASSWD: BASE, PODMAN

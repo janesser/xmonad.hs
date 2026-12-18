@@ -25,7 +25,7 @@ hl.window_rule({ match = { class = "librewolf", float = false }, workspace = 3 }
 
 hl.window_rule({ match = { class = "com.saivert.pwvucontrol" }, workspace = "9 silent" })
 
-hl.window_rule({ match = { class = "KeePassXC" }, workspace = "8 silent" })
+hl.window_rule({ match = { class = "org.keepassxc.KeePassXC" }, workspace = "8 silent" })
 
 hl.window_rule({
     match = { initial_title = "Bild-im-Bild" },

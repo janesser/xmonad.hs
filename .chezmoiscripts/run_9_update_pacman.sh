@@ -9,7 +9,8 @@ if command -v omarchy >/dev/null; then
 fi
 
 if command -v pacman >/dev/null; then
-    pacman -Syu
+    echo "pacman upgrade (sudo)"
+    sudo pacman -Syu
 fi
 
 if command -v yay >/dev/null; then

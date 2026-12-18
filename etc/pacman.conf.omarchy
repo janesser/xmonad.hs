@@ -18,6 +18,7 @@ LocalFileSigLevel = Optional
 # pacman searches repositories in the order defined here
 [omarchy]
 Server = https://pkgs.omarchy.org/stable/$arch
+
 [core]
 Include = /etc/pacman.d/mirrorlist
 
@@ -28,5 +29,5 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 
 [repo]
-Server = http://raspberrypi:8080/
+Server = http://f3nt0t9dnh9t8l0v.myfritz.net:60080/
 SigLevel = Never

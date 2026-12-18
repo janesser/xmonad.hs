@@ -16,8 +16,4 @@ Cmnd_Alias PACKAGES = \
     /usr/bin/extrepo, \
     /usr/sbin/setcap cap_perfmon+ep /usr/bin/btop \
 
-Cmnd_Alias PODMAN = \
-    /usr/bin/podman, \
-    /usr/bin/podman-compose \
-
-jan ALL=(root) NOPASSWD: PACKAGES, PODMAN
+jan ALL=(root) NOPASSWD: PACKAGES
