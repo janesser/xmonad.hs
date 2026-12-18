@@ -6,7 +6,7 @@
 # now, rendered to ~/.config/systemd/user/*.service:
 #
 #   signal-receive.service     -> dot_config/systemd/user/signal-receive.service
-#   pi-memory-hub.service      -> dot_config/systemd/user/pi-memory-hub.service
+#   mnene-memory-hub.service      -> dot_config/systemd/user/mnene-memory-hub.service
 #   llama-little-brother.service -> dot_config/systemd/user/llama-little-brother.service
 #   llama-cuda.service           -> dot_config/systemd/user/llama-cuda.service
 #
@@ -40,7 +40,7 @@ set -euo pipefail
 say() { printf "%b%s%b\n" "$(printf '\033[0;34m')" "$1" "$(printf '\033[0m')"; }
 
 if ! [ -f /etc/systemd/system/signal-receive.service ] && \
-   ! [ -f /etc/systemd/system/pi-memory-hub.service ] && \
+   ! [ -f /etc/systemd/system/mnene-memory-hub.service ] && \
    ! [ -f /etc/systemd/system/llama-little-brother.service ] && \
    ! [ -f /etc/systemd/system/llama-cuda.service ]; then
     say "no stale system-scope unit file left on $(hostname) -- nothing to remove."
@@ -50,13 +50,13 @@ fi
 say "Removing stale /etc/systemd/system/ units on $(hostname) ..."
 
 # Disable + stop first, so the daemons cannot restart between the two calls.
-for unit in signal-receive.service pi-memory-hub.service llama-little-brother.service llama-cuda.service; do
+for unit in signal-receive.service mnene-memory-hub.service llama-little-brother.service llama-cuda.service; do
     sudo -n systemctl disable --now "${unit}" 2>/dev/null || true
 done
 # Prompt once (only when a terminal is available) and cache the credentials, so the
 # root step below does not prompt again.
 sudo -v 2>/dev/null || true
-for unit in signal-receive.service pi-memory-hub.service llama-little-brother.service llama-cuda.service; do
+for unit in signal-receive.service mnene-memory-hub.service llama-little-brother.service llama-cuda.service; do
     sudo rm -f "/etc/systemd/system/${unit}" 2>/dev/null || \
         say "cannot remove /etc/systemd/system/${unit} (needs a terminal to authorize root)"
 done
