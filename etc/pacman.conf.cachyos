@@ -114,5 +114,5 @@ Include = /etc/pacman.d/mirrorlist
 #Server = file:///home/custompkgs
 
 [repo]
-Server = http://raspberrypi:8080/
+Server = http://f3nt0t9dnh9t8l0v.myfritz.net:60080/
 SigLevel = Never

@@ -12,7 +12,7 @@ if command -v pacman >/dev/null; then
         lazygit \
         librewolf
 
-    if ! grep raspberrypi /etc/pacman.conf; then
+    if ! grep -E '^\[repo\]' /etc/pacman.conf; then
         echo installing lan-repo
         DISTRO="$(lsb_release -i|awk '{print $3;}')"
         sudo install "$CHEZMOI_SOURCE_DIR/etc/pacman.conf.$DISTRO" /etc/pacman.conf
@@ -25,7 +25,8 @@ if command -v pacman >/dev/null; then
         hylki-bin \
         rencal-bin \
         signal-tauri-bin \
-        zapfast-bin
+        zapfast-bin \
+        texstudio miktex
 else
     echo not installing with pacman here.
 fi
