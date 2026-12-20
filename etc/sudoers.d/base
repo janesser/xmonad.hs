@@ -20,11 +20,11 @@ Cmnd_Alias BASE = \
     /usr/bin/cmp, \
     /usr/bin/visudo, \
     /usr/bin/sed, \
-    /usr/bin/rm
+    /usr/bin/rm \
 
 Cmnd_Alias PODMAN = \
     /usr/bin/podman, \
-    /usr/bin/podman-compose \
+    /usr/bin/podman-compose, \
     /usr/local/bin/podman_socket_setup.sh \
 
 Defaults!/usr/local/bin/podman_socket_setup.sh timestamp_timeout=0
