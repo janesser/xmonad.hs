@@ -26,7 +26,7 @@ if command -v pacman >/dev/null; then
         rencal-bin \
         signal-tauri-bin \
         zapfast-bin \
-        texstudio miktex
+        texstudio miktex-bin
 else
     echo not installing with pacman here.
 fi
