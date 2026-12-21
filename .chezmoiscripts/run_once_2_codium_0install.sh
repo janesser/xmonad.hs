@@ -1,8 +1,7 @@
 #!/bin/bash
 
-# SAFEGUARD: apt-only script. `extrepo` and `apt` are apt-flavoured — on a
-# pacman/yay box neither exists, so skip silently instead of failing the whole
-# `cz apply`.
+command -v pacman && sudo pacman -S --noconfirm --needed vscodium || echo not pacman to install vscodium
+
 command -v apt >/dev/null || exit 0
 
 sudo extrepo enable vscodium
