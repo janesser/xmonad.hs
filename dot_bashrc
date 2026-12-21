@@ -1,14 +1,10 @@
 #!/bin/bash
 
-# Omarchy environment (OMARCHY_PATH + PATH), needed even for non-interactive shells
-[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] && source /usr/share/omarchy/default/bash/env-bootstrap
+alias cz=chezmoi
+alias hx=helix
 
 # If not running interactively, don't do anything else (leave this above the rc source)
 [[ $- != *i* ]] && return
-
-# All the default Omarchy aliases and functions
-# (don't mess with these directly, just overwrite them here!)
-source "$OMARCHY_PATH/default/bash/rc"
 
 # System-wide bashrc
 source /etc/bash.bashrc
@@ -16,16 +12,4 @@ source /etc/bash.bashrc
 # nala completions (only when the file exists — omarchy only)
 [[ -r /home/jan/.bash_completions/nala.sh ]] && source /home/jan/.bash_completions/nala.sh
 
-# Add your own exports, aliases, and functions here.
-#
-# Make an alias for invoking commands you use constantly
-# alias p='python'
-
-alias cz=chezmoi
-alias hx=helix
-
-export PATH=$PATH:$HOME/go/bin
-# ~/.local/bin is on PATH for login shells (via .profile) and for fish; this
-# makes every command installed there available to non-login shells too (plain
-# ssh), where .profile never runs.
-export PATH=$PATH:$HOME/.local/bin
+export PATH=$PATH:$HOME/go/bin:$HOME/.local/bin

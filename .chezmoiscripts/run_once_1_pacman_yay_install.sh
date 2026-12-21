@@ -40,11 +40,4 @@ else
     echo not building with yay here.
 fi
 
-if command -v omarchy >/dev/null; then
-    omarchy plugin add https://github.com/jesusarchive/omarchy-dynamic-menu.git --enable --yes
-    omarchy plugin add https://github.com/TheMogli/ToDoma.git --enable --yes
-else
-    echo not installing omarchy plugins here.
-fi
-
 exit 0
