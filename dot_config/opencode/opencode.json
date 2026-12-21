@@ -1,0 +1,245 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "llama-cuda-card1/caveling-2-mini",
+  "providers": {
+    "llama-cuda-card1": {
+      "name": "Card 1 (:8081, V100 SXM2 CUDA0)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://cyberkleiber:8081/v1"
+      },
+      "models": {
+        "caveling-2-mini": {
+          "modelID": "caveman-so/caveling-2-mini-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 8192
+          }
+        }
+      }
+    },
+    "llama-cuda-card2": {
+      "name": "Card 2 (:8082, V100 PCIe CUDA1)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://cyberkleiber:8082/v1"
+      },
+      "models": {
+        "sage-a1.5": {
+          "modelID": "InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen3.8-27b": {
+          "modelID": "unsloth/Qwen3.8-27B-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "steuerllm": {
+          "modelID": "User954738/open_steuerllm-Q4_K_M-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        },
+        "caveling-2-mini": {
+          "modelID": "caveman-so/caveling-2-mini-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 8192
+          }
+        },
+        "gemma-4-26b": {
+          "modelID": "unsloth/gemma-4-26B-A4B-it-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "gemma-4-e2b": {
+          "modelID": "unsloth/gemma-4-E2B-it-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text",
+              "image",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "gemma-4-e4b": {
+          "modelID": "unsloth/gemma-4-E4B-it-GGUF:Q4_K_XL",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "auto-bienenelfe-mini-gguf": {
+          "modelID": "Aleph-Alpha/Bienenelfe-Mini-GGUF:Q6_K",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-gemma-4-12b-obliterated": {
+          "modelID": "OBLITERATUS/Gemma-4-12B-OBLITERATED:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-ministral-3-14b-instruct-2512-gguf": {
+          "modelID": "mistralai/Ministral-3-14B-Instruct-2512-GGUF:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-huihui-qwen3-5-9b-abliterated-gguf": {
+          "modelID": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-juggernaut-xl-v9-gguf": {
+          "modelID": "off-grid-ai/juggernaut-xl-v9-GGUF:Q8_0",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-moss-image-sft-gguf": {
+          "modelID": "unsloth/MOSS-Image-SFT-GGUF:Q4_K_XL",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-krea-2-turbo-gguf": {
+          "modelID": "vantagewithai/Krea-2-Turbo-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
