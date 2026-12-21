@@ -8,14 +8,14 @@
     "git:github.com/janesser/pi-caldav",
     "git:github.com/janesser/pi-signal"
   ],
-  "lastChangelogVersion": "1.7.0",
+  "lastChangelogVersion": "1.10.0",
   "theme": "dark",
   "defaultProvider": "crossbar-llamacpp-cyberkleiber-fritz-box-8081",
   "defaultModel": "caveman-so/caveling-2-mini-GGUF:Q4_K_M",
   "defaultThinkingLevel": "medium",
   "hideThinkingBlock": true,
   "compaction": {
-    "enabled": false
+    "enabled": true
   },
   "retry": {
     "enabled": true,
@@ -33,7 +33,7 @@
   },
   "collapseChangelog": true,
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.49.0",
     "{\"source\":\"npm:pi-ghidra\",\"scope\":\"user\"}": "0.3.0",
     "{\"source\":\"git:github.com/janesser/pi-hermes-memory\",\"scope\":\"user\"}": "0.9.10",
     "{\"source\":\"git:github.com/janesser/Crossbar@feat/window-provenance\",\"scope\":\"user\"}": "0.8.0",
