@@ -104,57 +104,6 @@
             "output": 8192
           }
         },
-        "gemma-4-26b": {
-          "modelID": "unsloth/gemma-4-26B-A4B-it-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ]
-          },
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "gemma-4-e2b": {
-          "modelID": "unsloth/gemma-4-E2B-it-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text",
-              "image",
-              "audio"
-            ],
-            "output": [
-              "text"
-            ]
-          },
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "gemma-4-e4b": {
-          "modelID": "unsloth/gemma-4-E4B-it-GGUF:Q4_K_XL",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          },
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
         "auto-bienenelfe-mini-gguf": {
           "modelID": "Aleph-Alpha/Bienenelfe-Mini-GGUF:Q6_K",
           "capabilities": {
@@ -167,32 +116,8 @@
             ]
           }
         },
-        "auto-gemma-4-12b-obliterated": {
-          "modelID": "OBLITERATUS/Gemma-4-12B-OBLITERATED:Q8_0",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "auto-ministral-3-14b-instruct-2512-gguf": {
           "modelID": "mistralai/Ministral-3-14B-Instruct-2512-GGUF:Q8_0",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "auto-huihui-qwen3-5-9b-abliterated-gguf": {
-          "modelID": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF:Q4_K_M",
           "capabilities": {
             "tools": false,
             "input": [
@@ -229,6 +154,18 @@
         },
         "auto-krea-2-turbo-gguf": {
           "modelID": "vantagewithai/Krea-2-Turbo-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-huihui-inkling-2-mini-abliterated-gguf": {
+          "modelID": "huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF:Q4_K_M",
           "capabilities": {
             "tools": false,
             "input": [
