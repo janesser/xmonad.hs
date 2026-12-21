@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # executable_lan-repo.sh — build AUR packages in an Arch container and publish them to the lan-repo.
 #
-#   lan-repo.sh [check|build|sync|run] [pkg...] [--keep-src]
+#   lan-repo.sh [check|build|sync|run] [pkg...] [--keep-src] [--force]
 #
 #   check    poll every package in packages.list against upstream, report what would be built
 #   build    clone/patch/build packages whose artifact is missing or stale (default: all of them)
@@ -10,6 +10,8 @@
 #
 #   [pkg...]    restrict build/run to these AUR names (targeted; policy is still enforced at sync)
 #   --keep-src  keep the cloned PKGBUILD trees instead of removing them after the build
+#   --force     rebuild every target even if the artifact on disk looks current (forces a
+#               real from-source run of each package)
 #
 # Config lives in packages.list only: no markers, no dispatch file, no state stash.
 # "Is this current?" is derived from the artifacts on disk (artifact filename carries pkgver)
@@ -30,6 +32,7 @@ PI_DIR="${PI_DIR:-$HOME/.local/arch-repo}"
 LIST="${LAN_REPO_LIST:-$HOME/.local/build-lan-repo/packages.list}"
 NPROC="$(nproc 2>/dev/null || echo 1)"
 KEEP_SRC=0
+FORCE=0
 CGU_OVERRIDE="${CGU_OVERRIDE:-16}"
 
 # --- logging ---------------------------------------------------------------------------
@@ -88,6 +91,13 @@ get_pkbuild() {
     if [ "$aur" = "signal-tauri-bin" ]; then
         git_https_clone "https://github.com/janesser/signal-tauri.git" "$(pkbuild_dir "$aur")" || {
             log "ERROR: could not clone https://github.com/janesser/signal-tauri.git"; return 1
+        }
+        # upstream's PKGBUILD builds from git+file:///home/jan/projs/signal-tauri (a host path
+        # invisible to the container). Point it at this clone instead -- makepkg then clones
+        # this tree into $srcdir/signal-tauri and compiles exactly what we patched.
+        # /builds is the in-container mount of $BUILD_DIR; the host path does not exist inside.
+        sed -i 's|^source=("signal-tauri::git+file:///home/jan/projs/signal-tauri")$|source=("signal-tauri::git+file:///builds/'"$aur"'")|' "$(pkbuild_path "$aur")" || {
+            log "ERROR: could not rewrite the signal-tauri source path"; return 1
         }
         if [ -n "${TAURI_REV:-}" ]; then
             git -C "$(pkbuild_dir "$aur")" checkout "$TAURI_REV" || {
@@ -354,6 +364,27 @@ patch_pkg() {
             fi
 
             ;;
+        miktex)
+            # packages.list's policy publishes every entry as <name>-bin, but upstream's
+            # miktex PKGBUILD ships pkgname=miktex -- the artifact would be built and served
+            # under the wrong name (and the trigger verifies for miktex-bin). Rewrite the
+            # package identity to miktex-bin; keep the upstream tarball references (source
+            # URL and the extracted directory) pointing at `miktex`, which is what makepkg
+            # downloads and unpacks. The license/doc paths keep $pkgname so they land under
+            # the published name (like hylki-bin does); the /opt prefix stays literal
+            # `/opt/miktex` because cmake installs there, not under any pkgname path.
+            # Idempotent: re-running on an already-patched PKGBUILD is a no-op, but
+            # get_pkbuild wipes the tree each run.
+            p="$(pkbuild_dir "$aur")/PKGBUILD"
+            [ -f "$p" ] || continue
+            sed -i 's/^pkgname=miktex$/pkgname=miktex-bin/' "$p" && \
+                sed -i 's/\$pkgname-/miktex-/g' "$p" && \
+                sed -i 's|/opt/\${pkgname}|/opt/miktex|g' "$p" && \
+                grep -q '^pkgname=miktex-bin$' "$p" || { log "FAILED: could not set pkgname=miktex-bin for miktex"; exit 1; }
+            grep -q '/opt/miktex' "$p" && \
+                grep -q '^pkgname=miktex-bin$' "$p" || { log "FAILED: miktex patch incomplete"; exit 1; }
+            log "patched PKGBUILD for $aur: pkgname=miktex-bin (published-name policy), /opt prefix kept literal"
+            ;;
         hylki)
             # packages.list's policy publishes every entry as <name>-bin, but upstream's
             # hylki PKGBUILD ships pkgname=hylki -- the artifact would be built and served
@@ -392,7 +423,7 @@ chmod 440 /etc/sudoers.d/builder
 chmod 777 /builds
 # dependency downloads stall under parallel fetch (fastly.mirror.pkgbuild.com drops
 # concurrent connections from this host — "Operation too slow" on .sig files), so
-# force a single stream; slower but reliable. Retries in the loop remain as a safety net.
+# force a single stream; slower but reliable.
 sed -i 's/^ParallelDownloads = 5/ParallelDownloads = 1/' /etc/pacman.conf
 # fast linker: GNU ld (the default) is the bottleneck for the final link of big binaries —
 # mold does the same job in a fraction of the time. Installed here and enabled through the
@@ -405,6 +436,7 @@ grep -q 'fuse-ld=mold' /etc/makepkg.conf.d/rust.conf || { echo "=> could not ena
 # `chown -R 0:0 /builds` at the end of this script, which would make it unwritable in the
 # next run -- touch+chmod it here so every run can write to it (666, /builds is 777)
 touch /builds/cargo-verbose.log && chmod 666 /builds/cargo-verbose.log
+fail=0
 for pkg in "$@"; do
     chmod 777 "/builds/$pkg"
     # files created by root in this container are owned by jan on the host, and the
@@ -421,18 +453,12 @@ for pkg in "$@"; do
 # conflicts with installed curl/libarchive when the repo moved on)
     # -E preserves the container env (RUSTFLAGS, CARGO_BUILD_JOBS) through `sudo` — by
     # default sudo resets the environment and cargo would never see the link flags.
-    # The dependency fetch is flaky over here (fastly.mirror.pkgbuild.com reports
-    # "Operation too slow" for a .sig file and aborts the whole transaction), so retry the
-    # package step a few times before giving up. Retries are cheap: an aborted transaction
-    # leaves the container's DB clean, so each attempt starts from the same state.
-    for _attempt in 1 2 3; do
-        if su builder -c "cd /builds/$pkg && sudo -n -E pacman -Syu --noconfirm && makepkg --syncdeps --noconfirm --nocheck --force"; then
-            break
-        fi
-        echo "=> $0: $pkg failed (attempt $_attempt, retrying)" >&2
-        sleep 60
-    done
+    if ! su builder -c "cd /builds/$pkg && sudo -n -E pacman -Syu --noconfirm && makepkg --syncdeps --noconfirm --nocheck --force"; then
+        echo "=> $0: $pkg build failed (no retries)" >&2
+        fail=1
+    fi
 done
+[ "$fail" = 0 ] || exit 1
 # The container's non-root users map onto a host UID that is not jan (a stale tree like
 # $BUILD_DIR/<pkg>/pkg/ can neither be cleaned nor inspected by jan afterwards). Map everything
 # back to the container's root, which maps onto jan on the host — this keeps $BUILD_DIR usable
@@ -445,6 +471,7 @@ EOF
 build_pkgs() {
     local -a args=("$@")
     [ ${#args[@]} -gt 0 ] || return 1
+    BUILD_EXIT=0
     ownership_fix || return 1
 
     # clone every PKGBUILD (must exist before the container run) and record where each lives
@@ -465,7 +492,7 @@ build_pkgs() {
     # omit already-built packages (no rebuild needed)
     local -a REBUILD_SET=() SKIPPED=()
     for aur in "${args[@]}"; do
-        if is_current "$aur" 2>/dev/null; then
+        if [ "$FORCE" = "0" ] && is_current "$aur" 2>/dev/null; then
             artifact="$(ls "$REPO_DIR"/$(published_name "$aur")-* 2>/dev/null | tail -1)"
             log "omitting $aur (already built: $(basename "$artifact"))"
             SKIPPED+=("$aur")
@@ -480,6 +507,7 @@ build_pkgs() {
         echo "   (skipped ${#SKIPPED[@]} already-built of ${#args[@]})" >&2
         write_build_script
         cgu_env=(-e "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=$CGU_OVERRIDE")
+        local BUILD_EXIT=0
         podman run --rm \
             --network host \
             -v "$BUILD_DIR:/builds" \
@@ -488,10 +516,8 @@ build_pkgs() {
             -e RUSTFLAGS="-lsqlite3" \
             "${cgu_env[@]}" \
             archlinux:base-devel \
-            bash /builds/.build.sh "${REBUILD_SET[@]}" || {
-                log "ERROR: container build failed"
-                return 1
-            }
+            bash /builds/.build.sh "${REBUILD_SET[@]}" || BUILD_EXIT=1
+        [ "$BUILD_EXIT" = 0 ] || log "ERROR: container build failed (some packages did not build)"
         if ! [ -w "$BUILD_DIR" ]; then
             log "restoring ownership of $BUILD_DIR (taken over by an earlier container run)"
             sudo chown -R "$(whoami):$(id -gn)" "$BUILD_DIR" || {
@@ -519,6 +545,7 @@ build_pkgs() {
         fi
         rm -rf "$p" || log "WARNING: could not remove $p (not fatal)"
     done
+    return "$BUILD_EXIT"
 }
 
 # --- sync: publish built artifacts into the repo, reconcile, db, rsync to Pi, verify --------
@@ -654,6 +681,7 @@ while [ $# -gt 0 ]; do
         check|build|sync) CMD="$1"; shift ;;
         run)             CMD="run"; shift ;;
         --keep-src)      KEEP_SRC=1; shift ;;
+        --force)        FORCE=1; shift ;;
         -h|--help)       usage ;;
         *)               [[ "$1" =~ ^[a-zA-Z0-9._-]+$ ]] || { log "ERROR: invalid package name: $1"; exit 1; }
                          TARGETS+=("$1"); shift ;;
