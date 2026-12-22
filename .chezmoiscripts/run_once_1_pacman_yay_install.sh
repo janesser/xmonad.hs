@@ -3,14 +3,17 @@
 if command -v pacman >/dev/null; then
     sudo pacman -Syy
     sudo pacman -S --noconfirm --needed \
-        signal-desktop \
         nextcloud-client \
         keepassxc \
         helix \
-        rustdesk \
         wakeonlan \
         lazygit \
         librewolf
+    
+    sudo pacman -S --noconfirm --needed \
+        signal-desktop \
+        rustdesk \
+        sshfs
 
     if ! grep -E '^\[repo\]' /etc/pacman.conf; then
         echo installing lan-repo
