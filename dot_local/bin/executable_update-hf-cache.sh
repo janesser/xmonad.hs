@@ -63,18 +63,29 @@ command -v python3 >/dev/null 2>&1 || fail "python3 not found in PATH"
 start_time=$(date +%s)
 
 commands=(
-  "hf download hf://User954738/open_steuerllm-Q4_K_M-GGUF/open_steuerllm-q4_k_m.gguf"
-  "hf download hf://InternScience/Sage-A1.5-Q4_K_M-GGUF/Sage-A1.5-Q4_K_M.gguf"
-  "hf download hf://InternScience/Sage-A1.5-Q4_K_M-GGUF/Sage-A1.5-mmproj.gguf"
-  "hf download hf://unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf"
-  "hf download hf://unsloth/Qwen3.8-27B-GGUF/mmproj-BF16.gguf"
   "hf download hf://caveman-so/caveling-2-mini-GGUF/Caveling-2-Mini-Q4_K_M.gguf"
-  "hf download hf://unsloth/MOSS-Image-SFT-GGUF/MOSS-Image-SFT-UD-Q4_K_XL.gguf"
-  "hf download hf://vantagewithai/Krea-2-Turbo-GGUF/krea2_turbo-Q4_K_M.gguf"
-  "hf download hf://off-grid-ai/juggernaut-xl-v9-GGUF/juggernaut-xl-v9-Q8_0.gguf"
+  "hf download hf://InternScience/Sage-A1.5-Q4_K_M-GGUF/Sage-A1.5-Q4_K_M.gguf"
+  "hf download hf://User954738/open_steuerllm-Q4_K_M-GGUF/open_steuerllm-q4_k_m.gguf"
+  # fallbacks
+  "hf download hf://unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf"
+  # image-gen MOSS-Image-Base
+  "hf download hf://unsloth/MOSS-Image-Base-GGUF/MOSS-Image-Base-UD-Q4_K_XL.gguf"
+  "hf download hf://Comfy-Org/MOSS-Image/vae/flux2-vae.safetensors"
+  "hf download hf://OpenMOSS-Team/MOSS-Image-Base/tokenizer/tokenizer.json"
+  "hf download hf://mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf"
+  # abliterated
+  "hf download hf://huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF/unsloth/Inkling-2-Mini-UD-Q4_K_M.gguf"
+  # strata
+  "hf download strata-engine/Qwen4-35B-A3B-Strata Qwen4-35B-A3B-Ultra.strata" # 32GB GPU
+  "hf download strata-engine/Qwen4-35B-A3B-Strata Qwen4-35B-A3B-PLE-Q4.gguf "
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/tokenizer.json"
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/tokenizer_config.json"
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/chat_template.jinja"
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/generation_config.json"
+  # experiments
   "hf download hf://Aleph-Alpha/Bienenelfe-Mini-GGUF/Bienenelfe-Mini-Q6_K.gguf"
   "hf download hf://mistralai/Ministral-3-14B-Instruct-2512-GGUF/Ministral-3-14B-Instruct-2512-Q8_0.gguf"
-  "hf download hf://huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF/unsloth/Inkling-2-Mini-UD-Q4_K_M.gguf"
+  "hf download hf://OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED/Muse-Glimmer-1.5-30B-OBLITERATED-Q4_K_M.gguf"
 )
 
 echo "=== HF cache per-file re-check started $(date) ==="

@@ -128,44 +128,56 @@
             ]
           }
         },
-        "auto-juggernaut-xl-v9-gguf": {
-          "modelID": "off-grid-ai/juggernaut-xl-v9-GGUF:Q8_0",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "auto-moss-image-sft-gguf": {
-          "modelID": "unsloth/MOSS-Image-SFT-GGUF:Q4_K_XL",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
-        "auto-krea-2-turbo-gguf": {
-          "modelID": "vantagewithai/Krea-2-Turbo-GGUF:Q4_K_M",
-          "capabilities": {
-            "tools": false,
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ]
-          }
-        },
         "auto-huihui-inkling-2-mini-abliterated-gguf": {
           "modelID": "huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-muse-glimmer-1-5-30b-obliterated": {
+          "modelID": "OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED:Q4_K_M",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-huihui-qwen3-5-9b-abliterated-gguf": {
+          "modelID": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF:Q6_K",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-moss-image-base-gguf": {
+          "modelID": "unsloth/MOSS-Image-Base-GGUF:Q4_K_XL",
+          "capabilities": {
+            "tools": false,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "auto-qwen4-35b-a3b-strata": {
+          "modelID": "strata-engine/Qwen4-35B-A3B-Strata:Q4",
           "capabilities": {
             "tools": false,
             "input": [
@@ -178,5 +190,8 @@
         }
       }
     }
-  }
+  },
+  "plugins": [
+    "github:janesser/opencode-mnene#main"
+  ]
 }
