@@ -8,7 +8,8 @@ if command -v pacman >/dev/null; then
         helix \
         wakeonlan \
         lazygit \
-        librewolf
+        librewolf \
+        pcmanfm
     
     sudo pacman -S --noconfirm --needed \
         signal-desktop \
