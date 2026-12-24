@@ -277,6 +277,22 @@ Consequences:
 - The same rule applies to `dot_local/bin` executables that are actually
   symlinks (`symlink_<name>` → no destination extension).
 
+## sd.cpp imagegen scripts (cyberkleiber)
+
+Three `run_once` scripts in `.chezmoiscripts/` provision the sd.cpp side; see
+`discoveries/ai-server/ai-image-gen/switch-image-mode.md` for details:
+
+- `run_once_5_aitools_9sdcpp.sh` — compile guard (gated on NVIDIA presence).
+- `run_once_5_aitools_9sdcpp_models.sh` — MOSS-Image-Base stack wiring (cyberkleiber).
+- `run_once_5_aitools_9sdcpp_extra.sh` — cyberkleiber launcher for the encrypted payload
+  `~/.local/bin/sd-model-setup.sh` (age-encrypted dotfile, not in cleartext): download +
+  convert a model to GGUF.
+
+`switch-ai-backend.sh image` with no `--batch` runs the built-in default smoke render
+(MOSS-Image-Base, fox of glass, seed 42, 512²) to `/media/sailor/ai-server/sdout/`.
+`run_once_5_aitools_9sdcpp_models.sh` is gated on cyberkleiber by in-script hostname check;
+there is no per-hostname ignore for these files.
+
 ## Discoveries (`discoveries/`)
 
 `discoveries/` holds research, proposals, and handover notes for things jan is

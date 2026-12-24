@@ -41,4 +41,5 @@ On the 6 GB box the quantized/CPU encode-first path exists only because of the
 VRAM/RAM squeeze; on the V100 sd.cpp GGUF fits without gymnastics.
 
 See `.chezmoiscripts/run_once_5_aitools_*` for the related AI backend setup
-(llama.cpp, btop). All image flows are gated behind an NVIDIA-presence check.
+(llama.cpp, btop, sd.cpp + MOSS-Image-Base stack + encrypted GGUF model setup).
+All image flows are gated behind an NVIDIA-presence check.

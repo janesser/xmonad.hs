@@ -4,7 +4,8 @@
 # Swap which backend holds the single V100 (32 GB). Only ONE workload holds it
 # at a time:
 #   * instruct  -> llama.cpp CUDA backend  (:8081, ornith)  [llama-cuda.service, boot default]
-#   * image     -> sd.cpp (stable-diffusion.cpp) sd-cli, runs a batch file (Flux.3 pipeline)
+#   * image     -> sd.cpp (stable-diffusion.cpp) sd-cli; without --batch it runs a small
+#                 default MOSS-Image-Base smoke render (fox of glass) to sdout/
 #   * image-qwen-> sd.cpp sd-cli, runs a batch file for the Qwen-Image-2.1-Turbo GGUF setup
 #                 (default image-mode text encoder: mradermacher Huihui-Qwen3.5-9B abliterated;
 #                  override with --llm / SD_LLM_OVERRIDE, or per-batch 'llm')
@@ -138,7 +139,14 @@ model = spec.get("model")
 if not model:
     print("image-batch: top-level 'model' (diffusion GGUF) is required in the batch")
     sys.exit(2)
-shared = {k: spec[k] for k in ("model", "llm", "vae", "tokenizer", "vae-format") if spec.get(k)}
+# Top-level keys are shared defaults; per-call values override them (e.g.
+# the skill's documented format: top-level steps/width/height/guidance plus
+# per-call prompt/seed/output). Only known keys are forwarded -- unknown
+# top-level keys are ignored so typos can't silently turn into flags.
+shared = {k: spec[k] for k in ("model", "llm", "vae", "tokenizer", "vae-format",
+                              "steps", "guidance", "cfg-scale", "sampling-method",
+                              "sigmas", "width", "height", "flow-shift",
+                              "negative-prompt", "seed", "prompt") if spec.get(k) is not None}
 calls = spec.get("calls") or []
 if not calls:
     print("image-batch: no 'calls' in batch")
@@ -208,11 +216,48 @@ print(json.dumps(results, indent=2))
 PY
 }
 
+# make_default_moss_batch: build a small MOSS-Image-Base smoke batch (fox of glass).
+# Prints the temp file path on stdout; returns non-zero if it cannot be written.
+make_default_moss_batch() {
+  local sd_dir="/home/jan/projs/stable-diffusion.cpp" out_dir="/media/sailor/ai-server/sdout"
+  if ! mkdir -p "$out_dir"; then
+    echo "image: cannot create output dir $out_dir" >&2; return 1
+  fi
+  local model="$sd_dir/models/diffusion_models/MOSS-Image-Base-UD-Q4_K_XL.gguf"
+  for f in "$model" "$sd_dir/models/vae/flux2_ae.safetensors" "$sd_dir/models/tokenizers/tokenizer_qwen3.5.json"; do
+    [ -e "$f" ] || { echo "image: default stack piece missing: $f — run the moss-base setup first (run_once_5_aitools_9sdcpp_models.sh)" >&2; return 1; }
+  done
+  local out="$out_dir/moss_base_smoke_seed42.png" tmp
+  tmp="$(mktemp --suffix=.json /tmp/switch-image-default.XXXXXXXXXX)" || return 1
+  cat > "$tmp" <<JSON
+{
+  "model": "$model",
+  "vae": "$sd_dir/models/vae/flux2_ae.safetensors",
+  "tokenizer": "$sd_dir/models/tokenizers/tokenizer_qwen3.5.json",
+  "sampling-method": "euler",
+  "cfg-scale": 3.0,
+  "flow-shift": 5,
+  "width": 512,
+  "height": 512,
+  "steps": 40,
+  "calls": [
+    {"prompt": "a fox made of glass, studio lighting, shallow depth of field", "seed": 42,
+     "scheduler": "discrete", "attn-type": "off", "output": "$out"}
+  ]
+}
+JSON
+  cat "$tmp" >/dev/null
+  trap 'rm -f "$tmp"' EXIT
+  echo "$tmp"
+}
+
 usage() {
   cat >&2 <<EOF
 usage:
   \$0 instruct                 -> llama.cpp (:8081, ornith)
-  \$0 image --batch FILE [--deadline SECONDS] [--no-evict]
+  \$0 image [--batch FILE] [--deadline SECONDS] [--no-evict]
+               no --batch: default MOSS-Image-Base smoke render (fox of glass)
+               to /media/sailor/ai-server/sdout/
   \$0 image-qwen --batch FILE [--deadline SECONDS] [--no-evict] [--llm PATH]
                               -> sd.cpp batch for the Qwen-Image-2.1-Turbo GGUF setup;
                                  the batch carries model/vae/llm itself (no default)
@@ -269,7 +314,11 @@ case "${1:-instruct}" in
         *) echo "$MODE: unknown option: $1" >&2; usage; exit 2 ;;
       esac
     done
-    if [ -z "$BATCH" ]; then echo "$MODE: --batch FILE is required" >&2; usage; exit 2; fi
+    # No batch: image mode falls back to a built-in MOSS-Image-Base smoke render.
+    if [ -z "$BATCH" ]; then
+      if [ "$MODE" != "image" ]; then echo "$MODE: --batch FILE is required" >&2; usage; exit 2; fi
+      BATCH="$(make_default_moss_batch)" || exit 2
+    fi
     if [ ! -f "$BATCH" ]; then echo "$MODE: batch file not found: $BATCH" >&2; exit 2; fi
     if ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$BATCH" 2>/dev/null; then
       echo "$MODE: batch file is not valid JSON" >&2; exit 2
@@ -300,8 +349,8 @@ case "${1:-instruct}" in
     # Default text encoder for the image mode only; qwen batches bring their own
     # (Qwen3.5-9B abliterated) text encoder and are never overridden here.
     if [ "$MODE" = "image" ] && [ -z "$LLM_OVERRIDE" ]; then
-      LLM_OVERRIDE="/media/sailor/huggingface/hub/models--mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF/blobs/ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3"
-      echo "switch: default text encoder = mradermacher Huihui-Qwen3.5-9B abliterated (Q8_0)"
+      LLM_OVERRIDE="/media/sailor/huggingface/hub/models--mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF/blobs/c57ef5dc56ead87f054e808c14e4edbd4be60b3a32717cc38ea54e90dc296d2c"
+      echo "switch: default text encoder = mradermacher Huihui-Qwen3.5-9B abliterated (Q6_K)"
     fi
     if [ -n "$LLM_OVERRIDE" ]; then
       echo "switch: using text encoder override: $LLM_OVERRIDE"

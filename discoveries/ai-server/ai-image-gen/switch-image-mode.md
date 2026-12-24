@@ -28,13 +28,36 @@ ever designed (§13 of `discoveries/ai-server/README.md`) never ran. The current
 
 ---
 
+## Setup scripts (one-time, per box)
+
+Three `run_once` scripts in `.chezmoiscripts/` provision the sd.cpp side:
+
+- `run_once_5_aitools_9sdcpp.sh` — compile guard; gated on NVIDIA presence
+  (`has_nvidia()` from `commons/gpu-detect.sh`); rebuilds build-cuda if missing.
+- `run_once_5_aitools_9sdcpp_models.sh` — cyberkleiber only; wires the four
+  MOSS-Image-Base pieces (diffusion GGUF, VAE, text encoder, tokenizer) as
+  softlinks into `models/` via the hub cache (downloads through the existing
+  `update-hf-cache.sh` — the file list is not duplicated).
+- `run_once_5_aitools_9sdcpp_extra.sh` — cyberkleiber only; gate + launcher for
+  the **encrypted** payload `~/.local/bin/sd-model-setup.sh` (tracked in chezmoi
+  as an age-encrypted file): download + convert one CivitAI model to a q4_K GGUF,
+  llama stopped/restored around the conversion.
+
+---
+
 ## The command
 
 ```
-switch-ai-backend.sh image --batch FILE [--deadline SECONDS]
+switch-ai-backend.sh image [--batch FILE] [--deadline SECONDS]
 ```
 
-- `--batch FILE` — **required**. Path to a JSON batch (see format below).
+- `--batch FILE` — optional. Path to a JSON batch (see format below). **No
+  batch given:** a built-in default smoke render runs — MOSS-Image-Base, prompt
+  "a fox made of glass, studio lighting, shallow depth of field", seed 42,
+  steps 40, 512², cfg 3.0 / euler / discrete scheduler / flow shift 5 /
+  `--attn-type off` (required on this V100 — auto flash attention crashes on
+  sm_70), output to `/media/sailor/ai-server/sdout/moss_base_smoke_seed42.png`.
+  Output dir: /media/sailor/ai-server/sdout (persistent storage; not tmpfs).
 - `--deadline SECONDS` — default **300** (5 min). Hard cap for the whole batch.
   The mode switches back at whichever comes **first**: the batch finishes, or the
   deadline is hit. If a render is still running at the deadline, its sd-cli gets a
