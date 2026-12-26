@@ -1,0 +1,18 @@
+# Strata (Qwen4 Ultra) on card 2 (PCIe V100), mutually exclusive with the other two servers.
+# Manual start only — not boot-enabled. `runtime start` spawns a background service, so this is
+# oneshot+RemainAfterExit; the actual server stops via ExecStop -> runtime stop.
+[Unit]
+Description=Strata (Qwen4 Ultra) on card 2 (PCIe V100)
+After=local-fs.target media-passeport.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
+Wants=nvidia-persistenced.service
+Conflicts=sd-card2.service llama-little-brother.service
+
+[Service]
+Environment=HOME=/home/jan
+Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
+ExecStart=/media/sailor/projs/Strata/terminal/bin/strata runtime start --profile launch-qwen4-ultra-pcie
+ExecStop=/media/sailor/projs/Strata/terminal/bin/strata runtime stop --profile launch-qwen4-ultra-pcie
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=600

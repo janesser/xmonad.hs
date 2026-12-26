@@ -82,6 +82,9 @@ commands=(
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/tokenizer_config.json"
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/chat_template.jinja"
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/generation_config.json"
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/Qwen4-35B-A3B-MTP.strata"
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/Qwen4-35B-A3B-Vision.strata"
+  "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/Qwen4-35B-A3B-Loop.safetensors"
   # experiments
   "hf download hf://Aleph-Alpha/Bienenelfe-Mini-GGUF/Bienenelfe-Mini-Q6_K.gguf"
   "hf download hf://mistralai/Ministral-3-14B-Instruct-2512-GGUF/Ministral-3-14B-Instruct-2512-Q8_0.gguf"

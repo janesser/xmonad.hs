@@ -1,0 +1,25 @@
+# sd-server on card 2 (PCIe V100), mutually exclusive with the other two servers.
+# Manual start only — not boot-enabled. Conflicts= stops strata / llama-little-brother.
+# Startup args pin the default setup (MOSS smoke: diffusion + abliterated encoder + VAE +
+# tokenizer) because symlinked models are rejected by the server's catalog scan; per-request
+# model selection is not usable with this softlinked layout. Other families need a new start
+# or the CLI path (see sd-cli skill).
+[Unit]
+Description=sd.cpp server on card 2 (PCIe V100)
+After=local-fs.target media-passeport.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
+Wants=nvidia-persistenced.service
+Conflicts=strata-card2.service llama-little-brother.service
+
+[Service]
+Environment=CUDA_VISIBLE_DEVICES=GPU-fb929bd0-1296-491c-ed72-8f8494addcb8
+Environment=HOME=/home/jan
+Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=HF_HOME=/media/sailor/huggingface
+Environment=HUGGINGFACE_HUB_CACHE=/media/sailor/huggingface/hub
+WorkingDirectory=/media/sailor/projs/stable-diffusion.cpp
+ExecStart=/media/sailor/projs/stable-diffusion.cpp/build-cuda/bin/sd-server --listen-port 8085 --model-dir /media/sailor/projs/stable-diffusion.cpp/models --diffusion-model /media/sailor/projs/stable-diffusion.cpp/models/diffusion_models/MOSS-Image-Base-UD-Q4_K_XL.gguf --llm /media/sailor/projs/stable-diffusion.cpp/models/text_encoders/Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf --vae /media/sailor/projs/stable-diffusion.cpp/models/vae/flux2_ae.safetensors --tokenizer /media/sailor/projs/stable-diffusion.cpp/models/tokenizers/tokenizer_qwen3.5.json --flash-attn off
+Type=exec
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5

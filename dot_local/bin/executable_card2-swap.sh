@@ -1,3 +1,4 @@
+echo "DEPRECATED: this script is superseded by the sd-card2 / strata-card2 systemd units (see ~/.agents/skills/sd-cli/SKILL.md) — manual evict/restore logic is no longer needed. Use: systemctl --user start|stop sd-card2 strata-card2 llama-little-brother"
 #!/usr/bin/env bash
 # card2-swap.sh — on-demand sd.cpp image batches on card 2 (PCIe V100),
 # WITHOUT evicting the main 27B text backend on CUDA0 (:8081) or vLLM-Omni.

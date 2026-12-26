@@ -13,3 +13,7 @@ source /etc/bash.bashrc
 [[ -r /home/jan/.bash_completions/nala.sh ]] && source /home/jan/.bash_completions/nala.sh
 
 export PATH=$PATH:$HOME/go/bin:$HOME/.local/bin
+
+# Strata terminal CLI: prefer the repo venv (runtime deps + Textual for the `strata monitor` TUI);
+# the launcher honours $STRATA_PYTHON first, so bare `strata` uses the same interpreter as the service.
+[[ -x /media/sailor/projs/Strata/terminal/.venv/bin/python3 ]] && export STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3

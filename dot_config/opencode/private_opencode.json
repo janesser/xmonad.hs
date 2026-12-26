@@ -189,6 +189,31 @@
           }
         }
       }
+    },
+    "strata-ultra": {
+      "name": "Card 2 (:8084, V100 PCIe CUDA1, Strata)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://cyberkleiber:8084/v1"
+      },
+      "models": {
+        "qwen4-ultra": {
+          "modelID": "qwen4-35b-a3b-ultra",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        }
+      }
     }
   },
   "plugins": [
