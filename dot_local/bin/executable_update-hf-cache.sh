@@ -75,7 +75,7 @@ commands=(
   "hf download hf://mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf"
   # abliterated
   "hf download hf://huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF/unsloth/Inkling-2-Mini-UD-Q4_K_M.gguf"
-  # strata
+  # strata qwen4-35b-a3b ultra
   "hf download strata-engine/Qwen4-35B-A3B-Strata Qwen4-35B-A3B-Ultra.strata" # 32GB GPU
   "hf download strata-engine/Qwen4-35B-A3B-Strata Qwen4-35B-A3B-PLE-Q4.gguf "
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/tokenizer/tokenizer.json"
@@ -85,6 +85,18 @@ commands=(
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/Qwen4-35B-A3B-MTP.strata"
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/Qwen4-35B-A3B-Vision.strata"
   "hf download hf://strata-engine/Qwen4-35B-A3B-Strata/Qwen4-35B-A3B-Loop.safetensors"
+  # strata: NemoChonk-Nano-95B-A7B
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/NemoChonk-Nano-95B-A7B-Ultra.strata" # 50.7G, 32GB GPU
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/NemoChonk-Nano-95B-A7B-DMTP5.strata" # drafter, used with --mtp on
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/NemoChonk-Nano-95B-A7B-Vision.strata" # image input
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/tekken.json"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/tokenizer.json"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/chat_template.jinja"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/tokenizer_config.json"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/generation_config.json"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/config.json"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/params.json"
+  "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/preprocessor_config.json"
   # experiments
   "hf download hf://Aleph-Alpha/Bienenelfe-Mini-GGUF/Bienenelfe-Mini-Q6_K.gguf"
   "hf download hf://mistralai/Ministral-3-14B-Instruct-2512-GGUF/Ministral-3-14B-Instruct-2512-Q8_0.gguf"
