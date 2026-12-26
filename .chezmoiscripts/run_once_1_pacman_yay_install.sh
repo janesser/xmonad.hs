@@ -14,7 +14,8 @@ if command -v pacman >/dev/null; then
     sudo pacman -S --noconfirm --needed \
         signal-desktop \
         rustdesk \
-        sshfs
+        sshfs \
+        tectonic
 
     if ! grep -E '^\[repo\]' /etc/pacman.conf; then
         echo installing lan-repo
