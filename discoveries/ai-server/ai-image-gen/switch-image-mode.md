@@ -1,5 +1,12 @@
 # sd.cpp image mode via switch-ai-backend.sh
 
+> **RETIRED (2026-12-26):** the GPU0-evicting batch flow described here no
+> longer exists — `switch-ai-backend.sh image` was reworked into a unit
+> switcher for card 2 and no longer touches llama-cuda (:8081) or runs
+> auto-switch-back batches. Image generation now runs on the card-2 sd.cpp
+> server (`sd-card2.service`, :8085). Current design: **`../card2-three-units.md`**;
+> API usage: the `sd-cli` agent skill.
+
 Run image generation on the **V100 SXM2 (32 GB)** by temporarily borrowing it from the
 text backend, running a **batch** of sd.cpp (`stable-diffusion.cpp`) calls, then
 **automatically switching back** to the text backend. This is driven by

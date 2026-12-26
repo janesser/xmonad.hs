@@ -1,6 +1,13 @@
 # Little Brother on Card 2 — llama.cpp / sd.cpp swap system (Era 1)
 
-**Status: active (2026-10-23), migrated to user scope 2026-11-18** — design complete and **implemented in chezmoi**:
+> **SUPERSEDED (2026-12-26) — Era 1 retired.** The `card2-swap.sh` batch flow
+> described here is gone: the script and its sudoers `systemd-run` drop-in were
+> deleted from chezmoi, and `switch-ai-backend.sh` was reworked into a thin
+> unit switcher. Card 2 is now three systemd user units with `Conflicts=`
+> (little brother :8082 / strata :8084 / sd.cpp :8085) — current design:
+> **`card2-three-units.md`**. Kept for the migration history.
+
+**Status: retired 2026-12-26 (was: active 2026-10-23, migrated to user scope 2026-11-18)** — design complete and **implemented in chezmoi**:
 `etc/systemd/system/llama-little-brother.service` used to be rendered at `/etc/systemd/system/`,
 installed by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh`; it is now
 `dot_config/systemd/user/llama-little-brother.service`, rendered to `~/.config/systemd/user/`

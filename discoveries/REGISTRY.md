@@ -33,3 +33,8 @@ readers, so the format can evolve additively.
 ## crossbar
 - remote: git@github.com:janesser/Crossbar.git
 - local: ~/projs/crossbar
+
+## strata
+- remote: https://github.com/Niko1221/Strata.git
+- local: ~/projs/Strata
+- docs: ai-server/card2-three-units.md

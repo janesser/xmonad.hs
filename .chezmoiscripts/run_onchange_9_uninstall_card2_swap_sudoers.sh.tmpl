@@ -1,0 +1,36 @@
+#!/bin/bash
+# Remove /etc/sudoers.d/cyberkleiber — the drop-in that existed solely for the
+# retired card2-swap.sh (a NOPASSWD rule for `systemd-run`, i.e. the broadest
+# root grant in the file: it could create arbitrary transient root units).
+# card2-swap.sh, its sudoers source (etc/sudoers.d/cyberkleiber) and the
+# installer (run_onchange_0_sudo_2cyberkleiber.sh.tmpl) are deleted from the
+# source; this cleans up machines that still carry the installed copy.
+
+set -euo pipefail
+
+[ "$(hostname)" = "cyberkleiber" ] || exit 0
+
+if [ ! -f /etc/sudoers.d/cyberkleiber ]; then
+    echo "✅ /etc/sudoers.d/cyberkleiber not present — nothing to do."
+    exit 0
+fi
+
+# Consent gate: never prompt without a TTY (fail closed for unattended runs).
+if [ ! -t 0 ]; then
+    echo "⚠️  No interactive terminal — cannot ask for consent."
+    echo "   Remove manually:"
+    echo "     sudo rm /etc/sudoers.d/cyberkleiber && sudo visudo -cf /etc/sudoers.d/cyberkleiber"
+    exit 1
+fi
+
+echo "card2-swap.sh is retired; /etc/sudoers.d/cyberkleiber (its NOPASSWD"
+echo "systemd-run rule) is no longer needed."
+read -r -p "Remove it? [y/N] " answer || true
+case "${answer}" in
+    [Yy]|[Yy][Ee][Ss]) : ;;
+    *) echo "Kept /etc/sudoers.d/cyberkleiber."; exit 0 ;;
+esac
+
+sudo rm -f /etc/sudoers.d/cyberkleiber
+sudo visudo -cf /etc/sudoers.d/cyberkleiber 2>/dev/null || sudo visudo -c
+echo "✅ /etc/sudoers.d/cyberkleiber removed."

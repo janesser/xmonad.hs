@@ -1,0 +1,10 @@
+{
+  "id": "launch-qwen4-ultra-pcie",
+  "overrides": {
+    "host": "0.0.0.0",
+    "parallel": 3,
+    "port": 8084
+  },
+  "schema_version": 1,
+  "source_config": "/home/jan/.local/state/strata/launch/qwen4-ultra-pcie.json"
+}
