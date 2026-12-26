@@ -1,8 +1,10 @@
-# Strata (Qwen4 Ultra) on card 2 (PCIe V100), mutually exclusive with the other two servers.
+# Strata (Qwen4 Ultra) on card 2 (PCIe V100), :8091, mutually exclusive with the other two servers.
 # Manual start only — not boot-enabled. `runtime start` spawns a background service, so this is
 # oneshot+RemainAfterExit; the actual server stops via ExecStop -> runtime stop.
+# Port/host come from the saved profile launch-qwen4-ultra-pcie (0.0.0.0:8091, set via
+# `strata profile set launch-qwen4-ultra-pcie port=8091`); `runtime start` takes no port flag.
 [Unit]
-Description=Strata (Qwen4 Ultra) on card 2 (PCIe V100)
+Description=Strata (Qwen4 Ultra) on card 2 (:8091, PCIe V100)
 After=local-fs.target media-passeport.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
 Wants=nvidia-persistenced.service
 Conflicts=sd-card2.service llama-little-brother.service

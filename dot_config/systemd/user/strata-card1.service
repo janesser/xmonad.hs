@@ -1,0 +1,42 @@
+# Strata serves Caveling-2-Mini (Inkling-2-mini SQ-20 custom build) on the shared
+# V100 SXM2 (card 1, nvidia-smi index 0, strata's "GPU 1"), :8090. It replaces the
+# llama.cpp server that llama-cuda.service ran on the same card (:8081).
+#
+# Port/host come from the saved profile launch-sq-20-128k (0.0.0.0:8090, set via
+# `strata profile set launch-sq-20-128k host=0.0.0.0 port=8090`); --port below
+# pins the port for this unit even if the profile is ever retuned.
+#
+# One card, one owner: Conflicts= makes the two units mutually exclusive - starting
+# either one stops the other. strata-card1 starts AFTER llama-cuda, so at boot -
+# where both are enabled - Strata takes the card and the llama unit is stopped.
+# The model files live on /media/sailor (fstab, mounted at boot): wait for it.
+
+[Unit]
+Description=Strata: Caveling-2-Mini on card 1 (:8090, V100 SXM2 CUDA0)
+Documentation=https://github.com/Niko1221/Strata/blob/main/docs/TERMINAL_LAUNCH.md
+Conflicts=llama-cuda.service
+After=llama-cuda.service media-sailor.mount
+Wants=media-sailor.mount
+
+[Service]
+# `strata launch --no-tui` sets everything up, starts the server detached and
+# returns; the server keeps running after this oneshot finishes.
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=20min
+TimeoutStopSec=5min
+# The unit environment has no $STRATA_PYTHON (that lives in ~/.env); point the
+# launcher at the venv interpreter explicitly.
+Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
+Environment=PATH=/home/jan/.local/bin:/usr/local/bin:/usr/bin:/bin
+# --gpu 0 = the SXM2 card (strata prints it as "GPU 1"; nvidia-smi index 0).
+# The model path is the pinned HF-cache snapshot of caveman-so/caveling-2-mini-GGUF.
+# No STRATA_INK_DFLASH2 here on purpose: Strata measured DFlash 2 drafting at 1.08x
+# on this card (below its 1.10x keep threshold) and runs plain decoding (~49 tok/s).
+ExecStart=/home/jan/.local/bin/strata launch --family inkling-2-mini --model SQ-20 --model-path /media/sailor/huggingface/hub/models--caveman-so--caveling-2-mini-GGUF/snapshots/8486ba807cf223bd3fd4db19f2507da71d41bb6f --custom-label caveling-2-mini --gpu 0 --backend nvidia --port 8090 --yes --no-tui
+# Stop ONLY this server (profile launch-sq-20-128k). `--stop` without `--preset`
+# would also stop qwen4-ultra-pcie on :8091 - that one must survive.
+ExecStop=/home/jan/.local/bin/strata launch --stop --preset sq-20-128k
+
+[Install]
+WantedBy=default.target
