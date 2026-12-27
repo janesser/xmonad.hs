@@ -4,16 +4,14 @@ set -euo pipefail
 # update-opencode-json.sh
 # Keeps ~/.config/opencode/opencode.json in sync with what is actually served.
 #
-# 1. Strata providers (declarative, applied without confirmation): learns which
-#    Strata variants are serving right now and keeps "strata-card1" /
-#    "strata-card2" pointed at what answers. Slot identity (provider id, label,
-#    model key, engine arch) is fixed below; each slot's port/host is declared in
-#    the saved Strata profiles (`strata profile list`/`show`: overrides win over
-#    the run config), so moving a server to a new port needs no script edit —
-#    the fixed ports are only the fallback when no profile matches or the strata
-#    CLI is unavailable. Only the single generated model entry is ever replaced
-#    (baseURL/name are declarative too); hand-tuned extra models are left
-#    untouched, and dead slots leave their provider alone with a notice.
+# 1. Strata providers (declarative, applied without confirmation): lists every
+#    declared Strata variant — whether or not its server is currently up — as
+#    one provider per slot ("strata-card1", "strata-card2-qwen4",
+#    "strata-card2-mistral5"). Endpoints come from the saved Strata profiles
+#    (`strata profile list`/`show`: overrides win over the run config); nothing
+#    is probed. The fixed slot map is identity + fallback only. Hand-tuned
+#    model entries are left untouched; the legacy single "strata-card2"
+#    provider is removed once it holds only generated entries.
 #
 # 2. llama.cpp models (confirmation required): syncs the models section with
 #    llama's cache list. Stale entries (modelID no longer in llama's seen
@@ -60,12 +58,11 @@ chezmoi_readd() {
     echo "warning: chezmoi not found - run 'chezmoi re-add $cfg' to keep the file tracked" >&2
   fi
 }
-# 1. Strata providers (learned, applied without confirmation): probe each slot's
-#    declared ports and keep "strata-card1" / "strata-card2" pointed at what
-#    answers. Slot identity (id/label/model key/arch) is fixed below; ports come
-#    from the saved Strata profiles (overrides win over the run config), with the
-#    fixed ports as fallback. Hand-tuned extra models survive; the single
-#    generated entry is replaced whenever the serving variant changed.
+# 1. Strata providers (declarative, applied without confirmation): lists every
+#    declared Strata variant, live or not — endpoints come from the saved
+#    profiles, nothing is probed. Slot identity (id/label/model key) is fixed
+#    below; hand-tuned model entries survive; the legacy single "strata-card2"
+#    is removed once it holds only generated entries.
 # ------------------------------------------------------------------------------
 ensure_strata_providers() {
   local report
@@ -77,162 +74,118 @@ with open(path) as f: cfg = json.load(f)
 providers = cfg.setdefault("providers", {})
 
 HOST = "cyberkleiber"
-# Slot identity is fixed (never built from input); the port/host a slot listens
-# on is read from the saved Strata profiles at runtime. The fixed ports are
-# only a fallback for when no profile matches or the strata CLI is unavailable.
-# Card 1 has exactly one variant; card 2 serves one of two (llamacpp/sdcpp are
-# not Strata and stay out of this list).
-SLOTS = [("strata-card1", "Card 1 (V100 SXM2 CUDA0)", ("caveling",), 8090, "caveling-2-mini")]
-CARD2_SLOTS = [("qwen4", ("qwen4",), 8091, "qwen4-ultra"),
-               ("mistral5", ("nemochonk",), 8092, "mistral5-ultra")]
+CTX, OUT_TOK = 131072, 8192
 PACKAGE = "@opencode/ai/providers/openai-compatible"
 GENERATED_KEYS = {"caveling-2-mini", "qwen4-ultra", "mistral5-ultra"}
 
-def profile_ports():
-    """model_name -> [(port, host)] declared by saved Strata profiles.
+# Fixed slot map — identity is never built from input. Every slot lists its
+# declared Strata variant whether or not its server is up (no probing: purely
+# declarative from the saved profiles). Fixed port/modelID are fallbacks only,
+# for when no profile matches the slot or the strata CLI is unavailable.
+SLOTS = [
+    # (provider id, label, model-identity substrings, fallback port, model key, fallback modelID)
+    ("strata-card1",          "Card 1 (V100 SXM2 CUDA0)",           ("caveling",),  8090, "caveling-2-mini", "inkling-2-mini-custom-caveling-2-mini"),
+    ("strata-card2-qwen4",    "Card 2 (qwen4, V100 PCIe CUDA1)",    ("qwen4",),     8091, "qwen4-ultra",     "qwen4-35b-a3b-ultra"),
+    ("strata-card2-mistral5", "Card 2 (mistral5, V100 PCIe CUDA1)", ("nemochonk",), 8092, "mistral5-ultra",  "nemochonk-ultra"),
+]
 
-    Uses `strata profile list --json` + `profile show <id> --json --effective`
-    (the plan's effective host/port win over the run config). Profiles that
-    bind loopback-only are excluded: opencode clients need a LAN-wide URL.
-    Returns {} when the strata CLI is missing or errors (caller falls back).
-    """
-    decls = {}
+def profile_decls():
+    """[(model_name, port, host)] declared by the saved Strata profiles
+    (effective endpoint — profile overrides win over the run config). Returns
+    [] when the strata CLI is missing or errors (caller falls back)."""
+    decls = []
     try:
-        out = subprocess.run(["strata", "profile", "list", "--json"],
-                             capture_output=True, text=True, timeout=10)
-        if out.returncode != 0:
+        r = subprocess.run(["strata", "profile", "list", "--json"],
+                           capture_output=True, text=True, timeout=10)
+        if r.returncode != 0:
             return decls
-        ids = [p["id"] for p in json.loads(out.stdout).get("profiles", [])]
+        ids = [p["id"] for p in json.loads(r.stdout).get("profiles", [])]
     except Exception:
         return decls
     for pid in ids:
         try:
-            out = subprocess.run(["strata", "profile", "show", pid, "--json", "--effective"],
-                                 capture_output=True, text=True, timeout=10)
-            if out.returncode != 0: continue
-            plan = json.loads(out.stdout).get("plan", {})
+            r = subprocess.run(["strata", "profile", "show", pid, "--json", "--effective"],
+                               capture_output=True, text=True, timeout=10)
+            if r.returncode != 0: continue
+            plan = json.loads(r.stdout).get("plan", {})
             eff = plan.get("effective") or {}
-            port, model, host = eff.get("port"), plan.get("model_name"), eff.get("host")
-            if not port or not model or host == "127.0.0.1": continue
-            decls.setdefault(model, []).append((int(port), host))
+            model, port = plan.get("model_name"), eff.get("port")
+            if not model or not port: continue
+            decls.append((model, int(port), eff.get("host") or ""))
         except Exception:
             continue
     return decls
 
-def slot_candidates(decls, needles):
-    """Declared (port, model_name) candidates for a slot, matched by model
-    identity substrings (stable), plus the model name for served-ID checks."""
-    out = []
-    for model, ports in decls.items():
-        if any(n in model for n in needles):
-            out.extend((p, model) for p, _ in ports)
-    return out
+decls = profile_decls()
 
-def probe(port):
-    try:
-        out = subprocess.run(["curl", "-fsS", "--max-time", "3",
-                              f"http://127.0.0.1:{port}/v1/models"],
-                             capture_output=True, text=True)
-        if out.returncode != 0: return None
-        data = json.loads(out.stdout)
-        models = [m for m in data.get("data", []) if isinstance(m, dict)]
-        return models or None
-    except Exception:
+def pick(needles):
+    """Declared endpoint for a slot, matched by model-identity substring.
+    LAN-wide bindings are preferred over loopback-only ones; None if no
+    profile matches."""
+    hits = [(m, p, h) for m, p, h in decls if any(n in m for n in needles)]
+    if not hits:
         return None
+    return min(hits, key=lambda t: t[2] == "127.0.0.1")
 
-def learned_entry(models, default_key):
-    first = models[0] if models else {}
-    arch = first.get("architecture") or {}
-    context = first.get("max_context_length") or first.get("context_length") or 131072
-    return {
-        "key": default_key,
-        "modelID": first.get("id") or "unknown-model",
-        "capabilities": {"tools": True,
-                         "input": arch.get("input_modalities") or ["text"],
-                         "output": arch.get("output_modalities") or ["text"]},
-        "limit": {"context": context, "output": 8192},
-    }
-
-def ensure_provider(pid, label, candidates, fallback_port, default_key):
-    # candidates: [(port, model_name)] declared by profiles; empty -> fallback.
-    # Every probe fails soft: a dead port (or dead server) is just skipped, the
-    # slot keeps its previous config and the script carries on with the next one.
-    tried = candidates or [(fallback_port, None)]
-    seen = set()
-    tried = [(p, m) for p, m in tried if not (p in seen or seen.add(p))]
-    models = port = None
-    for p, expect in tried:
-        m = probe(p)
-        if not m:
-            continue  # port closed / server down — try the next candidate
-        served = (m[0] or {}).get("id")
-        if expect and served and served != expect:
-            continue  # something else answers here — not this slot's server
-        models, port = m, p
-        break
-    if not models:
-        ports = ", ".join(f":{p}" for p, _ in tried)
-        return pid, False, f"not serving on {ports} — left unchanged"
-    learned = learned_entry(models, default_key)
+def ensure_slot(pid, label, needles, fport, mkey, fid):
+    hit = pick(needles)
+    if hit:
+        model, port, host = hit
+        note = "" if host != "127.0.0.1" else " — WARNING: profile binds 127.0.0.1 only (not LAN-reachable)"
+    else:
+        model, port, note = fid, fport, " — no matching profile, fixed fallback"
     baseURL = f"http://{HOST}:{port}/v1"
     want_name = f"{label} (:{port}, Strata)"
+    entry = {"modelID": model,
+             "capabilities": {"tools": True, "input": ["text"], "output": ["text"]},
+             "limit": {"context": CTX, "output": OUT_TOK}}
     have = providers.get(pid)
-    changed = []
     if have is None:
-        providers[pid] = {
-            "name": want_name,
-            "package": PACKAGE,
-            "settings": {"baseURL": baseURL},
-            "models": {learned["key"]: {k: v for k, v in learned.items() if k != "key"}},
-        }
-        return pid, True, f"created ({learned['modelID']} @ :{port})"
+        providers[pid] = {"name": want_name, "package": PACKAGE,
+                          "settings": {"baseURL": baseURL},
+                          "models": {mkey: dict(entry)}}
+        return True, f"listed ({model} @ :{port}){note}"
+    changed = []
     have.setdefault("package", PACKAGE)
     if have.get("settings", {}).get("baseURL") != baseURL:
         have.setdefault("settings", {})["baseURL"] = baseURL
         changed.append(f"baseURL -> {baseURL}")
     if have.get("name") != want_name:
         have["name"] = want_name
-        changed.append(f"name -> {want_name}")
+        changed.append("name updated")
     models_dict = have.setdefault("models", {})
-    if any(m.get("modelID") == learned["modelID"] for m in models_dict.values()):
-        return pid, bool(changed), ("; ".join(changed) if changed else "unchanged")
-    if not models_dict:
-        models_dict[learned["key"]] = {k: v for k, v in learned.items() if k != "key"}
-        changed.append(f"added model {learned['key']}")
-        return pid, True, "; ".join(changed)
-    if len(models_dict) == 1 and list(models_dict)[0] in GENERATED_KEYS:
+    cur = models_dict.get(mkey)
+    if cur is not None and cur.get("modelID") == model:
+        pass  # already correct (incl. any hand-tuning) — leave untouched
+    elif not models_dict or (len(models_dict) == 1 and list(models_dict)[0] in GENERATED_KEYS):
         models_dict.clear()
-        models_dict[learned["key"]] = {k: v for k, v in learned.items() if k != "key"}
-        changed.append(f"model entry -> {learned['modelID']}")
-        return pid, True, "; ".join(changed)
-    # Hand-tuned extra entries: leave untouched, but flag the drift.
-    return pid, bool(changed), f"serving ({learned['modelID']} @ :{port}) — model block left hand-tuned; update manually if it drifted"
+        models_dict[mkey] = dict(entry)
+        changed.append(f"model entry -> {model}")
+    else:
+        # Hand-tuned extras: leave them alone, but keep this slot's own entry in sync.
+        models_dict[mkey] = dict(entry)
+        changed.append(f"model entry -> {model}")
+    return bool(changed), ("; ".join(changed) if changed else "unchanged") + note
 
-decls = profile_ports()  # {} when strata CLI is unavailable -> fixed-port fallback
-
+# The legacy single "strata-card2" provider is superseded by the per-variant
+# providers above; drop it once it holds only generated entries.
 out = []
+legacy = providers.pop("strata-card2", None)
 all_changed = False
-for pid, label, needles, fallback_port, default_key in SLOTS:
-    _, ch, note = ensure_provider(pid, label, slot_candidates(decls, needles),
-                                  fallback_port, default_key)
-    all_changed = all_changed or bool(ch)
+if legacy is not None:
+    keys = set(legacy.get("models", {}))
+    if keys and keys <= GENERATED_KEYS:
+        all_changed = True
+        out.append("strata-card2: removed (superseded by strata-card2-qwen4 / strata-card2-mistral5)")
+    else:
+        providers["strata-card2"] = legacy
+        out.append("strata-card2: kept (has hand-tuned model entries) — remove manually if unwanted")
+
+for pid, label, needles, fport, mkey, fid in SLOTS:
+    ch, note = ensure_slot(pid, label, needles, fport, mkey, fid)
+    all_changed = all_changed or ch
     out.append(f"{pid}: {note}")
 
-card2_tried = []
-for variant, needles, fallback_port, default_key in CARD2_SLOTS:
-    candidates = slot_candidates(decls, needles) or [(fallback_port, None)]
-    card2_tried.extend(p for p, _ in candidates)
-    _, ch, note = ensure_provider("strata-card2", f"Card 2 ({variant}, V100 PCIe CUDA1)",
-                                  candidates, fallback_port, default_key)
-    # A variant that isn't serving just lets the loop try the next one; only a
-    # live variant updates the provider.
-    if "not serving" not in note:
-        all_changed = all_changed or bool(ch)
-        out.append(f"strata-card2: {note} ({variant})")
-        break
-else:
-    ports = ", ".join(f":{p}" for p in sorted(set(card2_tried))) or ":8091, :8092"
-    out.append(f"strata-card2: not serving on {ports} — left unchanged")
 if not all_changed:
     print("UNCHANGED")
     print("; ".join(out))
@@ -250,7 +203,7 @@ PY
   local marker note
   marker=$(head -n1 <<<"$report")
   note=$(tail -n +2 <<<"$report")
-  [ -z "$note" ] && note="nothing to learn (no strata slot serving)"
+  [ -z "$note" ] && note="no strata slots listed"
   echo "opencode.json: $note"
   if [ "$marker" = CHANGED ]; then
     chezmoi_readd "$cfg"
