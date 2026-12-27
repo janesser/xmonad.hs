@@ -9,9 +9,10 @@
 # threshold) and runs plain decoding (~49 tok/s) — the profile pins --draft off.
 #
 # One card, one owner: Conflicts= makes the two units mutually exclusive - starting
-# either one stops the other. strata-card1 starts AFTER llamacpp-card1, so at boot -
-# where both are enabled - Strata takes the card and the llama unit is stopped.
-# The model files live on /media/sailor (fstab, mounted at boot): wait for it.
+# either one stops the other. Manual start only — NOT boot-enabled (llamacpp-card1
+# :8081 is the card-1 boot default, so it holds the card at boot; starting this unit
+# swaps to Strata at runtime). The model files live on /media/sailor (fstab, mounted
+# at boot): wait for it.
 
 [Unit]
 Description=Strata: Caveling-2-Mini on card 1 (:8090, V100 SXM2 CUDA0)

@@ -554,17 +554,21 @@ and
 ##### llama.cpp server: runs at startup (no login)
 
 `restart-llamacpp.sh` is started at every boot — even before anyone logs
-in — by **user** systemd units (`~/.config/systemd/user/llamacpp-card1.service`
-and `llamacpp-card2.service`, `WantedBy=default.target`; renamed from
-`llama-cuda`/`llama-little-brother` on 2026-12-26). They start without a
-logged-in session because jan has `loginctl enable-linger` (Linger=yes), which
-keeps the user manager alive at boot.
+in — by the **user** unit `~/.config/systemd/user/llamacpp-card1.service`
+(`WantedBy=default.target`; renamed from `llama-cuda` on 2026-12-26). It starts
+without a logged-in session because jan has `loginctl enable-linger` (Linger=yes),
+which keeps the user manager alive at boot. Card 1 is llama-only at boot:
+`strata-card1` stays manual — starting it swaps to Strata at runtime.
 
 - Provisioned by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh` (uses the
   scoped NOPASSWD sudoers drop-in; `systemctl --user enable --now`).
 - The huggingface-hub bind-mount lives in `/etc/fstab` (`bind,nofail`), so the
   hub is already mounted at boot and the script never needs `sudo mount`
   (mount/umount aren't passwordless here).
+- Card 2 has no boot unit by default — `strata-card2-qwen4` is the card-2 boot
+  default; all four card-2 servers are manual-switchable via
+  `switch-ai-backend.sh {llamacpp|qwen4|mistral5|sdcpp}` (`llamacpp-card2` is NOT
+  enabled at boot).
 - Restart manually: `systemctl --user restart llamacpp-card1` (or `llamacpp-card2`)
 - Logs: `journalctl --user -u llamacpp-card1 -f`
 

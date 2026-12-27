@@ -3,11 +3,13 @@
 # sdcpp-card2 :8070), mutually exclusive via Conflicts=. Renamed from strata-card2
 # on 2026-12-27 when the Mistral 5 sibling was added; switch with
 # `switch-ai-backend.sh qwen4` (legacy alias: strata).
-# Manual start only — not boot-enabled. Driven by the saved profile
-# launch-qwen4-ultra-pcie (`strata profile show launch-qwen4-ultra-pcie`), which
-# pins port 8091 and the model; runtime start spawns a background service.
-# The model files live on /media/sailor (hardlinked HF blobs, SHA-256-pinned by
-# strata_control) — wait for it.
+# Boot default on card 2 (enable = this unit is WantedBy=default.target; the
+# other card-2 servers — llamacpp-card2, strata-card2-mistral5, sdcpp-card2 — are
+# manual-only). Driven by the saved profile launch-qwen4-ultra-pcie
+# (`strata profile show launch-qwen4-ultra-pcie`), which pins port 8091 and the
+# model; runtime start spawns a background service. The model files live on
+# /media/sailor (hardlinked HF blobs, SHA-256-pinned by strata_control) — wait for it.
+# Manual switch anytime with switch-ai-backend.sh {llamacpp|qwen4|mistral5|sdcpp}.
 [Unit]
 Description=Strata (Qwen4 Ultra) on card 2 (:8091, PCIe V100)
 After=local-fs.target media-sailor.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
@@ -24,3 +26,6 @@ Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/
 Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
 ExecStart=/media/sailor/projs/Strata/terminal/bin/strata runtime start --profile launch-qwen4-ultra-pcie
 ExecStop=/media/sailor/projs/Strata/terminal/bin/strata runtime stop --profile launch-qwen4-ultra-pcie
+
+[Install]
+WantedBy=default.target
