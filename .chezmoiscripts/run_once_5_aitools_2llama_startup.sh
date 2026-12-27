@@ -62,7 +62,10 @@ want_backend() {
 #          tildes, so paths are joined with $HOME below); we only act when this
 #          file exists.
 #   PORT   backend http port, used for the "already serving?" liveness probe.
-#   START  "yes" => enable + start-if-not-serving ; "no" => enable-only.
+#   START  "yes" => enable at boot + start-if-not-serving ;
+#            "no" => not enabled or started at deploy time (manual start only);
+#                     any existing boot enable is disabled, so the unit never
+#                     auto-starts and can't evict another server on its card.
 #   SCOPE  system | user — where the unit lives: "system" is installed to
 #          /etc/systemd/system/ (sudo), "user" runs in jan's own scope
 #          (~/.config/systemd/user/, rendered by chezmoi).
@@ -82,14 +85,19 @@ fi
 # Card-2 little brother: deployed ONLY when the exact GPU named in the unit
 # file is physically present (Era-2-safe: the gate reads the UUID from the
 # unit source, so re-pinning the unit follows the gate). A box without that
-# card gets a loud skip and nothing else. It lives in jan's user scope now —
-# `Linger=yes` for jan means it starts at boot, no system unit needed.
+# card gets a loud skip and nothing else. Manual start only — never enabled or
+# started by this script: card 2 is a one-owner-per-card pool shared with the
+# strata units, so an enabled boot unit would grab :8082 and evict the Strata/sd.cpp
+# backend (switch with switch-ai-backend.sh).
 LITTLE_BROTHER_UNIT="llamacpp-card2.service"
 LB_UNIT_SRC="${SRC_DIR}/dot_config/systemd/user/${LITTLE_BROTHER_UNIT}"
 if [ -f "${LB_UNIT_SRC}" ]; then
     LB_UUID="$(sed -n 's/^Environment=CUDA_VISIBLE_DEVICES=//p' "${LB_UNIT_SRC}" | head -1)"
     if [ -n "${LB_UUID}" ] && nvidia-smi -L 2>/dev/null | grep -qF "${LB_UUID}"; then
-        BACKENDS+=( "llamacpp-card2.service|.local/bin/restart-llamacpp.sh|8082|yes|user" )
+        # Manual start only: card 2 is a one-owner-per-card pool shared with the
+        # strata units; an enabled boot unit would grab :8082 and evict whatever
+        # Strata/sd.cpp backend holds the card. Enable + start only via switch-ai-backend.sh.
+        BACKENDS+=( "llamacpp-card2.service|.local/bin/restart-llamacpp.sh|8082|no|user" )
     else
         echo "ℹ️  ${LITTLE_BROTHER_UNIT} skipped — GPU ${LB_UUID:-<no UUID in unit>} not in nvidia-smi -L (box without card 2)."
     fi
@@ -128,6 +136,13 @@ for entry in "${BACKENDS[@]}"; do
     # Guard: only act for a backend whose launcher is present.
     if [ ! -f "${SCRIPT_HOME}" ]; then
         echo "⏭️  skipping ${UNIT} — ${SCRIPT} not present."
+        continue
+    fi
+    # Manual-only backend: never enable or start it here, and strip any existing
+    # boot enable so the unit cannot auto-start (it would evict a strata instance).
+    if [ "${START}" != "yes" ]; then
+        echo "⏭️  ${UNIT} is manual-only — not enabled or started."
+        [ "${SCOPE}" = user ] && systemctl --user disable "${UNIT}" >/dev/null 2>&1 || true
         continue
     fi
     case "${SCOPE}" in
