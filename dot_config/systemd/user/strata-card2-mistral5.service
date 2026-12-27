@@ -3,16 +3,17 @@
 # :8091, strata-card2-mistral5 :8092, sdcpp-card2 :8070), mutually exclusive via
 # Conflicts=. Added 2026-12-27 next to the Qwen4 sibling; switch with
 # `switch-ai-backend.sh mistral5`.
-#
 # Started from the saved launch preset nemochonk-ultra (~/.config/strata/
 # launch-presets/nemochonk-ultra.json: 128k ctx, CPU vision, gpus [1] = the PCIe
-# card — nvidia-smi index 1, which strata prints as "GPU 2"; card 1/SXM2 is gpu 0). The model files live on /media/sailor
-# (hardlinked HF blobs, SHA-256-pinned by strata_control); the nemochonk engine
-# (0.1.96 cuda) installs itself on first start. Load is slow — ~13 min measured
-# (engine_ready_s 760) — hence the long start timeout and the switch script's probe.
+# card — nvidia-smi index 1, which strata prints as "GPU 2"; card 1/SXM2 is gpu 0).
+# The model files live on /media/sailor (hardlinked HF blobs, SHA-256-pinned by
+# strata_control); the nemochonk engine (0.1.96 cuda) installs itself on first start.
+# Load is slow — ~13 min measured (engine_ready_s 760) — hence the long timeout.
 # Manual start only — not boot-enabled. `strata launch --no-tui` sets everything up,
 # starts the server detached and returns (oneshot+RemainAfterExit); the server keeps
-# running after this unit finishes and stops via ExecStop.
+# running after this unit finishes and stops via ExecStop. The effective endpoint is
+# declared by the saved profile launch-nemochonk-ultra (`strata profile show
+# launch-nemochonk-ultra`), which update-opencode-json.sh reads.
 [Unit]
 Description=Strata (Mistral 5 Nano / NemoChonk Ultra) on card 2 (:8092, PCIe V100)
 Documentation=https://github.com/Niko1221/Strata/blob/main/docs/TERMINAL_LAUNCH.md
@@ -21,16 +22,12 @@ Wants=media-sailor.mount nvidia-persistenced.service
 Conflicts=llamacpp-card2.service strata-card2-qwen4.service sdcpp-card2.service
 
 [Service]
-Environment=HOME=/home/jan
-Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
-# The preset pins the model and gpu 1; the port (8092, moved off 8080 which
-# repo-server also wants) comes from the saved profile launch-nemochonk-ultra,
-# set via `strata profile set launch-nemochonk-ultra port=8092`. `--stop --preset`
-# names the server explicitly, so the qwen4 (:8091) and sq-20 (:8090) servers are never touched.
-ExecStart=/home/jan/.local/bin/strata launch --preset nemochonk-ultra --yes --no-tui
-ExecStop=/home/jan/.local/bin/strata launch --stop --preset nemochonk-ultra
 Type=oneshot
 RemainAfterExit=yes
 TimeoutStartSec=20min
 TimeoutStopSec=5min
+Environment=HOME=/home/jan
+Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
+ExecStart=/home/jan/.local/bin/strata launch --preset nemochonk-ultra --yes --no-tui
+ExecStop=/home/jan/.local/bin/strata launch --stop --preset nemochonk-ultra
