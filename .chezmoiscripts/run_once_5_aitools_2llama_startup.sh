@@ -4,9 +4,10 @@
 # Install the boot-time systemd units for jan's llama.cpp text backends,
 # WITHOUT a login required:
 #
-#   llama-cuda.service           -> ~/.local/bin/restart-llama-cuda.sh
+#   llamacpp-card1.service       -> ~/.local/bin/restart-llamacpp.sh
 #                                   :8081, the 27B on the shared V100 (SXM2)
-#   llama-little-brother.service -> ~/.local/bin/start-little-brother.sh
+#                                   (renamed from llama-cuda.service 2026-12-26)
+#   llamacpp-card2.service       -> ~/.local/bin/restart-llamacpp.sh
 #                                   :8082, the "little brother" on the dedicated
 #                                   PCIe V100 (card 2, UUID-pinned in the unit
 #                                   file; deployed ONLY when that exact card is
@@ -23,7 +24,8 @@
 set -euo pipefail
 
 # The little brother now lives in jan's user scope (rendered by chezmoi to
-# ~/.config/systemd/user/llama-little-brother.service). `systemctl --user` talks to
+# ~/.config/systemd/user/llamacpp-card2.service, formerly llama-little-brother.service).
+# `systemctl --user` talks to
 # jan's own manager, which is only reachable via its session D-Bus bus (`$DBUS_SESSION_BUS_ADDRESS`).
 # In `cz apply` run scripts neither it nor `$XDG_RUNTIME_DIR` is set, so both are supplied
 # here — without them `systemctl --user` connects to nothing (no unit can be enabled or started).
@@ -74,7 +76,7 @@ declare -a BACKENDS=()
 # boot because jan has Linger=yes) — same boot availability as the former system unit,
 # but rendered to ~/.config/systemd/user/ and started with the session.
 if want_backend cuda && has_nvidia; then
-    BACKENDS+=( "llama-cuda.service|.local/bin/restart-llama-cuda.sh|8081|yes|user" )
+    BACKENDS+=( "llamacpp-card1.service|.local/bin/restart-llamacpp.sh|8081|yes|user" )
 fi
 
 # Card-2 little brother: deployed ONLY when the exact GPU named in the unit
@@ -82,12 +84,12 @@ fi
 # unit source, so re-pinning the unit follows the gate). A box without that
 # card gets a loud skip and nothing else. It lives in jan's user scope now —
 # `Linger=yes` for jan means it starts at boot, no system unit needed.
-LITTLE_BROTHER_UNIT="llama-little-brother.service"
-LB_UNIT_SRC="${SRC_DIR}/etc/systemd/system/${LITTLE_BROTHER_UNIT}"
+LITTLE_BROTHER_UNIT="llamacpp-card2.service"
+LB_UNIT_SRC="${SRC_DIR}/dot_config/systemd/user/${LITTLE_BROTHER_UNIT}"
 if [ -f "${LB_UNIT_SRC}" ]; then
     LB_UUID="$(sed -n 's/^Environment=CUDA_VISIBLE_DEVICES=//p' "${LB_UNIT_SRC}" | head -1)"
     if [ -n "${LB_UUID}" ] && nvidia-smi -L 2>/dev/null | grep -qF "${LB_UUID}"; then
-        BACKENDS+=( "llama-little-brother.service|.local/bin/restart-llama-cuda.sh|8082|yes|user" )
+        BACKENDS+=( "llamacpp-card2.service|.local/bin/restart-llamacpp.sh|8082|yes|user" )
     else
         echo "ℹ️  ${LITTLE_BROTHER_UNIT} skipped — GPU ${LB_UUID:-<no UUID in unit>} not in nvidia-smi -L (box without card 2)."
     fi

@@ -1,5 +1,10 @@
 # llama.cpp metrics — wishlist
 
+> **Note (2026-12-27):** the grom dashboard that consumed this data is retired
+> (binary, `~/.config/grom/llama-metrics.yaml`, `llama-metrics-tui.sh` and the
+> installer script all removed). The metric inventory below is still accurate
+> for `curl <router>:808x/metrics` and Prometheus.
+
 Target: `llama.cpp`'s `/metrics` endpoint (exposed by both routers, served with
 `?model=InternScience/Sage-A1.5-Q4_K_M-GGUF:Q4_K_M&autoload=false`).
 

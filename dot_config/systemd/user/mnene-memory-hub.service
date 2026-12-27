@@ -6,7 +6,7 @@
 # The mnene-memory-hub shared memory hub (spine AD-1/AD-2/AD-14). Runs as a *user*
 # unit so it starts with jan's session instead of at every boot. It is a SEPARATE
 # service from the AI backend (AD-2): its own lifecycle and its own port (8083) —
-# llama-cuda handovers never darken shared memory.
+# llamacpp-card1 restarts never darken shared memory.
 #
 # The hub code is jan's canonical mnene-memory-hub checkout at ~/projs/mnene-memory-hub,
 # provisioned by the run script. The unit execs a launcher that runs the checkout's

@@ -4,7 +4,7 @@
 > described here is gone: the script and its sudoers `systemd-run` drop-in were
 > deleted from chezmoi, and `switch-ai-backend.sh` was reworked into a thin
 > unit switcher. Card 2 is now three systemd user units with `Conflicts=`
-> (little brother :8082 / strata :8084 / sd.cpp :8085) — current design:
+> (little brother :8082 / strata :8091 / sd.cpp :8070) — current design:
 > **`card2-three-units.md`**. Kept for the migration history.
 
 **Status: retired 2026-12-26 (was: active 2026-10-23, migrated to user scope 2026-11-18)** — design complete and **implemented in chezmoi**:

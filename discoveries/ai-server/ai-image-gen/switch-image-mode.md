@@ -2,9 +2,10 @@
 
 > **RETIRED (2026-12-26):** the GPU0-evicting batch flow described here no
 > longer exists — `switch-ai-backend.sh image` was reworked into a unit
-> switcher for card 2 and no longer touches llama-cuda (:8081) or runs
+> switcher for card 2 and no longer touches the card-0 llama backend
+> (llamacpp-card1, formerly llama-cuda, :8081) or runs
 > auto-switch-back batches. Image generation now runs on the card-2 sd.cpp
-> server (`sd-card2.service`, :8085). Current design: **`../card2-three-units.md`**;
+> server (`sd-card2.service`, :8070). Current design: **`../card2-three-units.md`**;
 > API usage: the `sd-cli` agent skill.
 
 Run image generation on the **V100 SXM2 (32 GB)** by temporarily borrowing it from the

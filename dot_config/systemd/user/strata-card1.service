@@ -1,21 +1,22 @@
 # Strata serves Caveling-2-Mini (Inkling-2-mini SQ-20 custom build) on the shared
 # V100 SXM2 (card 1, nvidia-smi index 0, strata's "GPU 1"), :8090. It replaces the
-# llama.cpp server that llama-cuda.service ran on the same card (:8081).
+# llama.cpp server that llamacpp-card1.service (formerly llama-cuda.service) ran on
+# the same card (:8081).
 #
 # Port/host come from the saved profile launch-sq-20-128k (0.0.0.0:8090, set via
 # `strata profile set launch-sq-20-128k host=0.0.0.0 port=8090`); --port below
 # pins the port for this unit even if the profile is ever retuned.
 #
 # One card, one owner: Conflicts= makes the two units mutually exclusive - starting
-# either one stops the other. strata-card1 starts AFTER llama-cuda, so at boot -
+# either one stops the other. strata-card1 starts AFTER llamacpp-card1, so at boot -
 # where both are enabled - Strata takes the card and the llama unit is stopped.
 # The model files live on /media/sailor (fstab, mounted at boot): wait for it.
 
 [Unit]
 Description=Strata: Caveling-2-Mini on card 1 (:8090, V100 SXM2 CUDA0)
 Documentation=https://github.com/Niko1221/Strata/blob/main/docs/TERMINAL_LAUNCH.md
-Conflicts=llama-cuda.service
-After=llama-cuda.service media-sailor.mount
+Conflicts=llamacpp-card1.service
+After=llamacpp-card1.service media-sailor.mount
 Wants=media-sailor.mount
 
 [Service]

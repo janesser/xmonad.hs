@@ -90,7 +90,7 @@ real config.json before committing to a context budget.**
 3. **PCIe V100 fate — RESOLVED (2026-10-23):** the PCIe card stays for the
    whole of Era 1 and is *replaced by a second SXM2* in Era 2 (same slot,
    same box). The card-2 services (little brother + sd.cpp) survive the swap;
-   re-pin the UUID in `llama-little-brother.service` and card 2 gains NVLink
+   re-pin the UUID in `llamacpp-card2.service` and card 2 gains NVLink
    for free. See `../ai-server/little-brother-card2-swap.md`.
 4. **vLLM sleep mode on sm70** (weights→RAM swap for model changes) — only
    interesting if model-swap latency ever hurts; the box has ~19 GB free RAM,

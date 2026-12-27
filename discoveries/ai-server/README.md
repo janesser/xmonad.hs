@@ -354,7 +354,8 @@ Verify with `cuobjdump -elf <so>` → `arch = sm_70`, and that `import vllm` +
 > doesn't exist, and the venv's python symlink (3.12 → 3.15) is dead. The
 > box's single serving accelerator is **GPU0** (`V100-SXM2-32GB`, held by
 > llama.cpp on :8081); **GPU1** (`V100-PCIE-32GB`, the "little brother", idle at
-> ~11 MiB) hosts the card-2 backend (:8082, `llama-little-brother` design).
+> ~11 MiB) hosts the card-2 backend (:8082, `llamacpp-card2` — formerly
+> `llama-little-brother` — design).
 > Only one workload holds GPU0 at a time.
 
 **The swap.** `switch-ai-backend.sh {instruct|image}` swaps GPU0 between its text

@@ -1,4 +1,8 @@
-# Strata (Qwen4 Ultra) on card 2 (PCIe V100), :8091, mutually exclusive with the other two servers.
+# Strata (Qwen4 Ultra) on card 2 (PCIe V100), :8091 — one of the four card-2 servers
+# (llamacpp-card2 :8082, strata-card2-qwen4 :8091, strata-card2-mistral5 :8092,
+# sdcpp-card2 :8070), mutually exclusive via Conflicts=. Renamed from strata-card2
+# on 2026-12-27 when the Mistral 5 sibling was added; switch with
+# `switch-ai-backend.sh qwen4` (legacy alias: strata).
 # Manual start only — not boot-enabled. `runtime start` spawns a background service, so this is
 # oneshot+RemainAfterExit; the actual server stops via ExecStop -> runtime stop.
 # Port/host come from the saved profile launch-qwen4-ultra-pcie (0.0.0.0:8091, set via
@@ -7,7 +11,7 @@
 Description=Strata (Qwen4 Ultra) on card 2 (:8091, PCIe V100)
 After=local-fs.target media-passeport.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
 Wants=nvidia-persistenced.service
-Conflicts=sd-card2.service llama-little-brother.service
+Conflicts=llamacpp-card2.service strata-card2-mistral5.service sdcpp-card2.service
 
 [Service]
 Environment=HOME=/home/jan

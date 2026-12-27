@@ -223,10 +223,11 @@ growing as more secrets are added — refresh this figure when it changes.
 
 The llama.cpp server is a **backend** service, not a user dotfile. It is started
 at every boot (before any login) by a *user* systemd unit —
-`~/.config/systemd/user/llama-cuda.service` (`WantedBy=default.target`) — provisioned
+`~/.config/systemd/user/llamacpp-card1.service` (`WantedBy=default.target`;
+renamed from `llama-cuda.service` on 2026-12-26) — provisioned
 by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh`. The user manager is up at
 boot because jan has `Linger=yes`, so the boot availability is unchanged. The other
-two backends (`llama-little-brother`, :8082 on card 2, and the hub, :8083) follow the
+two backends (`llamacpp-card2`, :8082 on card 2, and the hub, :8083) follow the
 same pattern: user-scope units that started with a session, each in its own run script.
 
 - Provisioned by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh`, which
@@ -234,8 +235,8 @@ same pattern: user-scope units that started with a session, each in its own run 
   (`bind,nofail`) so the hub is available without passwordless `sudo mount`.
 - Everything runs under the scoped NOPASSWD sudoers drop-in (`install`, `tee`,
   `cp`, `systemctl`) — see the sudo boundary above.
-- Lifecycle: `systemctl --user enable --now llama-cuda`,
-  `journalctl --user -u llama-cuda -f`.
+- Lifecycle: `systemctl --user enable --now llamacpp-card1`,
+  `journalctl --user -u llamacpp-card1 -f`.
 
 The stale system-scope unit is removed by `.chezmoiscripts/run_once_9_uninstallers.sh`
 on every apply (it needs a terminal to authorize root; otherwise it stops + disables the
@@ -250,12 +251,12 @@ The llama-cuda → llama-sycl handover (marker + executor + caller-resume +
 return, via `llama-handover-request.sh` / `llama-handover.sh`, event log under
 `~/.local/share/llama-cpp/handover/`) is retired: this box no longer has an
 Intel GPU (the SYCL backend was a crash-looping zombie with no device), and
-the little brother's text backend on card 2 (`llama-little-brother`, :8082 —
+the little brother's text backend on card 2 (`llamacpp-card2`, :8082 —
 CUDA, not SYCL) will provide a permanent second text backend. Design and the
 full retirement list: `discoveries/ai-server/little-brother-card2-swap.md`.
 The event log is kept at `~/.local/share/llama-cpp/handover/handover.log` as
-an audit trail. **Until the card-2 backend is deployed, stopping `llama-cuda`
-leaves no local text backend — plan around that.**
+an audit trail. (The card-2 backend is deployed — the gap this warning
+covered is closed.)
 ## `dot_local/bin` scripts: the `.sh` suffix
 
 Scripts under `dot_local/bin/` render to `~/.local/bin/` with the same

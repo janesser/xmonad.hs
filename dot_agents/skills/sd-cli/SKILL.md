@@ -17,14 +17,14 @@ units with `Conflicts=` between them:
 
 | Unit | Server | Port | Boot-enabled |
 |---|---|---|---|
-| `llama-little-brother.service` | llama.cpp text backend (the always-up second backend) | 8082 | **yes** |
-| `sd-card2.service` | sd.cpp server | 8085 | no — manual only |
-| `strata-card2.service` | Strata (Qwen4 Ultra) on card 2 | 8084 | no — manual only |
+| `llamacpp-card2.service` | llama.cpp text backend (the always-up second backend) | 8082 | **yes** |
+| `sd-card2.service` | sd.cpp server | 8070 | no — manual only |
+| `strata-card2.service` | Strata (Qwen4 Ultra) on card 2 | 8091 | no — manual only |
 
 **Always check state before sending batches:**
 
 ```bash
-switch-ai-backend.sh status                       # or: systemctl --user status llama-little-brother sd-card2 strata-card2 --no-pager
+switch-ai-backend.sh status                       # or: systemctl --user status llamacpp-card2 sd-card2 strata-card2 --no-pager
 ```
 
 Switching (preemption is the user's call, never the agent's):
@@ -38,23 +38,23 @@ switch-ai-backend.sh status                      # who holds card 2 now
 - Any other unit active → **stop**, report that card 2 is occupied by it, and ask the user which way they want to go (preempting a running strata/llama backend is the user's call, never the agent's). Only start `sd-card2` if the user asks for it:
   ```bash
   systemctl --user start sd-card2
-  # Conflicts= stops llama-little-brother / strata-card2 automatically; nothing else needed
+  # Conflicts= stops llamacpp-card2 / strata-card2 automatically; nothing else needed
   ```
 - Nothing active → `systemctl --user start sd-card2` is safe.
 - After the batch, leave whichever server was running before your work in place (do not tear down a pre-existing llama/strata backend), or report what you changed.
 
-The main 27B text backend (`llama-cuda` on SXM2, :8081) is unaffected — do NOT touch it for card-2 work.
+The main text backend (`llamacpp-card1` on SXM2, :8081) is unaffected — do NOT touch it for card-2 work.
 
 ## Sending batches: the server API (preferred)
 
-With sd-card2 active, submit jobs to `127.0.0.1:8085` (the default listen port; `--listen-port 8085` in the unit):
+With sd-card2 active, submit jobs to `127.0.0.1:8070` (the unit pins `--listen-ip 0.0.0.0 --listen-port 8070`, so it is also reachable LAN-wide on the box's address):
 
 ```bash
-curl -sS -X POST http://127.0.0.1:8085/sdcpp/v1/img_gen \
+curl -sS -X POST http://127.0.0.1:8070/sdcpp/v1/img_gen \
   -H 'Content-Type: application/json' \
   -d '{"prompt": "a fox made of glass, studio lighting, shallow depth of field", "seed": 42, "steps": 40}'
 # -> {"id": "job_...", "poll_url": "/sdcpp/v1/jobs/job_..."}
-curl -sS http://127.0.0.1:8085/sdcpp/v1/jobs/job_...   # poll until status=completed (or failed)
+curl -sS http://127.0.0.1:8070/sdcpp/v1/jobs/job_...   # poll until status=completed (or failed)
 # result payload: base64 PNG inline; or read the file under --output-dir if written
 ```
 

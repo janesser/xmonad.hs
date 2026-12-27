@@ -15,7 +15,7 @@ for pid in $(pgrep -x llama 2>/dev/null; pgrep -x llama-server 2>/dev/null); do
     case "$cmd" in
         *"$PORT"*)
             comm=$(cat "/proc/$pid/comm" 2>/dev/null)
-            echo "restart-llama-cuda: reaping stale :$PORT backend pid $pid ($comm)"
+            echo "restart-llamacpp: reaping stale :$PORT backend pid $pid ($comm)"
             kill "$pid" 2>/dev/null
             for i in $(seq 1 10); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
             kill -0 "$pid" 2>/dev/null && { echo "SIGKILL unresponsive $pid" >&2; kill -9 "$pid" 2>/dev/null; }

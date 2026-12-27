@@ -553,18 +553,20 @@ and
 
 ##### llama.cpp server: runs at startup (no login)
 
-`restart-llama-cuda.sh` is started at every boot — even before anyone logs
-in — by a **system** systemd unit (`/etc/systemd/system/llama-cuda.service`,
-`WantedBy=multi-user.target`). A system unit (not a user unit) is what lets it
-start without a logged-in session, so no `loginctl enable-linger` is needed.
+`restart-llamacpp.sh` is started at every boot — even before anyone logs
+in — by **user** systemd units (`~/.config/systemd/user/llamacpp-card1.service`
+and `llamacpp-card2.service`, `WantedBy=default.target`; renamed from
+`llama-cuda`/`llama-little-brother` on 2026-12-26). They start without a
+logged-in session because jan has `loginctl enable-linger` (Linger=yes), which
+keeps the user manager alive at boot.
 
 - Provisioned by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh` (uses the
-  scoped NOPASSWD sudoers drop-in; `systemctl enable --now`).
+  scoped NOPASSWD sudoers drop-in; `systemctl --user enable --now`).
 - The huggingface-hub bind-mount lives in `/etc/fstab` (`bind,nofail`), so the
   hub is already mounted at boot and the script never needs `sudo mount`
   (mount/umount aren't passwordless here).
-- Restart manually: `systemctl --system restart llama-cuda`
-- Logs: `journalctl --system -u llama-cuda -f`
+- Restart manually: `systemctl --user restart llamacpp-card1` (or `llamacpp-card2`)
+- Logs: `journalctl --user -u llamacpp-card1 -f`
 
 #### generic chat: unsloth
 
