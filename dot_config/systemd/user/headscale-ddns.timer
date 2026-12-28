@@ -1,0 +1,14 @@
+# Keep the hosting.de DDNS record current without router-specific features.
+
+[Unit]
+Description=Periodic hosting.de DDNS update for spore.esserjan.de
+
+[Timer]
+OnBootSec=2min
+# Calendar timers support Persistent catch-up after downtime.
+OnCalendar=*:0/5
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

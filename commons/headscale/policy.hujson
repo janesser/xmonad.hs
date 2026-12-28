@@ -1,0 +1,22 @@
+{
+  // Personal fleet nodes owned by jan are the initial access group.
+  "groups": {
+    "group:openai-access": ["jan@"]
+  },
+
+  // Only cyberkleiber is enrolled with this tag. The destination is therefore
+  // limited to that service node, not to every node owned by a user.
+  "tagOwners": {
+    "tag:home-services": ["jan@"]
+  },
+
+  // Default-deny: no other mesh service or port is granted initially.
+  "acls": [
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": ["group:openai-access"],
+      "dst": ["tag:home-services:8081,8082,8024"]
+    }
+  ]
+}

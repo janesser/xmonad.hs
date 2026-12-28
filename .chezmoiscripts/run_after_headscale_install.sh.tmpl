@@ -1,0 +1,119 @@
+#!/bin/bash
+# Install and reconcile headscale on raspberrypi through chezmoi.
+# The unit and DDNS launcher are rendered by their Pi-only source files;
+# this script deploys persistent config and reconciles the user services.
+# It runs after files so targeted applies can use the two-step procedure below.
+#
+# inputs hash: {{ print (include "commons/headscale/config.yaml") | sha256sum }} {{ print (include "commons/headscale/policy.hujson") | sha256sum }} {{ print (include "commons/headscale/image") | sha256sum }} {{ print (include "dot_config/systemd/user/headscale.service.tmpl") | sha256sum }} {{ print (include "dot_config/systemd/user/headscale-ddns.service") | sha256sum }} {{ print (include "dot_config/systemd/user/headscale-ddns.timer") | sha256sum }} {{ print (include "dot_local/bin/executable_headscale-ddns.sh") | sha256sum }}
+
+{{ if eq .chezmoi.hostname "raspberrypi" }}
+set -euo pipefail
+
+# User manager access from a chezmoi script has no login session by default.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/1000/bus}"
+
+SRC_DIR="${CHEZMOI_SOURCE_DIR:-.}"
+SHARE_DIR="/media/passeport/headscale"
+CONFIG_DIR="${SHARE_DIR}/config"
+LIB_DIR="${SHARE_DIR}/lib"
+DDNS_ENV="$HOME/.config/headscale/ddns.env"
+IMAGE={{ include "commons/headscale/image" | quote }}
+INPUT_HASH='{{ print (include "commons/headscale/config.yaml") | sha256sum }} {{ print (include "commons/headscale/policy.hujson") | sha256sum }} {{ print (include "commons/headscale/image") | sha256sum }} {{ print (include "dot_config/systemd/user/headscale.service.tmpl") | sha256sum }} {{ print (include "dot_config/systemd/user/headscale-ddns.service") | sha256sum }} {{ print (include "dot_config/systemd/user/headscale-ddns.timer") | sha256sum }} {{ print (include "dot_local/bin/executable_headscale-ddns.sh") | sha256sum }}'
+HASH_FILE="${SHARE_DIR}/.install-input-hash"
+
+mkdir -p "${CONFIG_DIR}" "${LIB_DIR}"
+
+# Redeploy only for input or persistent-file drift. The hash is written only
+# after headscale is active, so an unresolved DNS name is retried on later
+# chezmoi applies instead of being recorded as a successful installation.
+needs_deploy=0
+current_hash=""
+if [ -f "${HASH_FILE}" ]; then
+    current_hash="$(cat "${HASH_FILE}")"
+fi
+if [ "${current_hash}" != "${INPUT_HASH}" ]; then
+    needs_deploy=1
+fi
+if ! cmp -s "${SRC_DIR}/commons/headscale/config.yaml" "${CONFIG_DIR}/config.yaml"; then
+    needs_deploy=1
+fi
+if ! cmp -s "${SRC_DIR}/commons/headscale/policy.hujson" "${CONFIG_DIR}/policy.hujson"; then
+    needs_deploy=1
+fi
+if ! podman image exists "${IMAGE}"; then
+    needs_deploy=1
+fi
+
+if [ "${needs_deploy}" -eq 1 ]; then
+    install -m 0644 "${SRC_DIR}/commons/headscale/config.yaml" "${CONFIG_DIR}/config.yaml"
+    install -m 0644 "${SRC_DIR}/commons/headscale/policy.hujson" "${CONFIG_DIR}/policy.hujson"
+
+    if ! podman image exists "${IMAGE}"; then
+        podman pull "${IMAGE}"
+    fi
+
+    # Validate in isolated state. In particular, do not open the live SQLite
+    # database while an existing headscale container is running.
+    podman run --rm --network=host --read-only \
+        --tmpfs /var/run/headscale:rw,noexec,nosuid,size=16M \
+        --tmpfs /var/lib/headscale:rw,noexec,nosuid,size=64M \
+        --volume "${CONFIG_DIR}:/etc/headscale:ro" \
+        --entrypoint headscale "${IMAGE}" --force configtest
+    podman run --rm --network=host --read-only \
+        --tmpfs /var/run/headscale:rw,noexec,nosuid,size=16M \
+        --tmpfs /var/lib/headscale:rw,noexec,nosuid,size=64M \
+        --volume "${CONFIG_DIR}:/etc/headscale:ro" \
+        --entrypoint headscale "${IMAGE}" --force policy check \
+        --file /etc/headscale/policy.hujson --bypass-grpc-and-access-database-directly
+fi
+
+systemctl --user daemon-reload
+systemctl --user enable headscale-ddns.timer
+if [ "${needs_deploy}" -eq 1 ]; then
+    systemctl --user restart headscale-ddns.timer
+else
+    systemctl --user start headscale-ddns.timer
+fi
+
+if [ "${needs_deploy}" -eq 1 ] && [ -f "${DDNS_ENV}" ]; then
+    # A failed update (for example, a not-yet-created hosting.de host) must not
+    # prevent the timer from being enabled or the remaining checks from running.
+    if ! systemctl --user restart headscale-ddns.service; then
+        echo "⚠️  DDNS update failed; the timer remains enabled for retry."
+    fi
+elif [ "${needs_deploy}" -eq 1 ]; then
+    echo "⚠️  ${DDNS_ENV} is absent; the timer will skip until credentials are added."
+    echo "   Create it with mode 0600 containing DDNS_USER, DDNS_PASSWORD,"
+    echo "   and DDNS_HOSTNAME=spore.esserjan.de, then run: cz add --encrypt ${DDNS_ENV}"
+fi
+
+# Do not start the ACME service while its public IPv4 name is unresolved.
+if getent ahostsv4 spore.esserjan.de >/dev/null 2>&1; then
+    systemctl --user enable headscale.service
+    if [ "${needs_deploy}" -eq 1 ]; then
+        systemctl --user restart headscale.service
+        if systemctl --user is-active --quiet headscale.service; then
+            printf '%s\n' "${INPUT_HASH}" > "${HASH_FILE}"
+            echo "✅ headscale.service enabled and active (rootless Podman, user scope)."
+        else
+            echo "❌ headscale.service did not remain active; input changes were not marked installed." >&2
+            exit 1
+        fi
+    elif ! systemctl --user is-active --quiet headscale.service; then
+        systemctl --user start headscale.service
+        echo "✅ headscale.service started after DNS became available."
+    else
+        echo "headscale.service is already active."
+    fi
+else
+    echo "⚠️  spore.esserjan.de does not resolve; headscale was not (re)started."
+    if [ "${needs_deploy}" -eq 1 ]; then
+        echo "   Input changes remain pending; a later chezmoi apply will retry after DNS propagates."
+    fi
+fi
+echo "   Public router mappings: TCP 80→18080, TCP 443→18443, UDP 3478→3478."
+{{ else }}
+# headscale is only installed on raspberrypi.
+exit 0
+{{ end }}

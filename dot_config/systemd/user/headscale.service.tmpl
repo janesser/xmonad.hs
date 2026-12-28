@@ -1,0 +1,30 @@
+# Headscale v0.29.9 — rootless Podman, jan's user scope on raspberrypi.
+# Source: dot_config/systemd/user/headscale.service.tmpl (Pi-only via .chezmoiignore)
+# Upgrade by changing the pinned image in commons/headscale/image.
+# Persistent state: /media/passeport/headscale/{config,lib}.
+# High internal ports avoid changing the host's unprivileged-port policy;
+# the router maps public 80/443 to 18080/18443 and UDP 3478 to 3478.
+
+[Unit]
+Description=Headscale control plane and embedded DERP (rootless Podman)
+Documentation=https://headscale.net/stable/ref/configuration/
+After=network-online.target media-passeport.mount
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStartPre=-/usr/bin/podman rm -f headscale
+ExecStart=/usr/bin/podman run --name headscale --network=host --read-only \
+    --tmpfs /var/run/headscale:rw,noexec,nosuid,size=16M \
+    --volume /media/passeport/headscale/config:/etc/headscale:ro \
+    --volume /media/passeport/headscale/lib:/var/lib/headscale \
+    --cap-drop=all --security-opt=no-new-privileges:true \
+    --env HEADSCALE_CONFIG=/etc/headscale/config.yaml \
+    {{ include "commons/headscale/image" | trim }} serve
+ExecStop=-/usr/bin/podman stop -t 60 headscale
+TimeoutStopSec=90
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

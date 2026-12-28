@@ -27,3 +27,20 @@ _bmad*
 {{- if ne .chezmoi.hostname "cyberkleiber" }}
 .chezmoiscripts/8_*
 {{- end }}
+
+# Headscale is installed only on raspberrypi. These patterns match target
+# paths (not source names); commons/ is already ignored above.
+{{- if ne .chezmoi.hostname "raspberrypi" }}
+.chezmoiscripts/headscale_install.sh
+.config/systemd/user/headscale.service
+.config/systemd/user/headscale-ddns.service
+.config/systemd/user/headscale-ddns.timer
+.config/headscale
+.local/bin/headscale-ddns.sh
+{{- end }}
+
+# The tailscale enrollment env file carries a machine-specific reusable
+# preauth key; render it only where enrollment is pending (flowerpower).
+{{- if ne .chezmoi.hostname "flowerpower" }}
+.config/tailscale/enroll.env
+{{- end }}

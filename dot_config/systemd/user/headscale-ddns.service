@@ -1,0 +1,16 @@
+# hosting.de DDNS update for spore.esserjan.de (raspberrypi only).
+# Credentials are read from the encrypted chezmoi-managed ddns.env file.
+
+[Unit]
+Description=Update spore.esserjan.de hosting.de DDNS record
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Optional so the timer can be enabled before credentials are created.
+# The launcher skips only when neither the file nor credentials are present.
+EnvironmentFile=-/home/jan/.config/headscale/ddns.env
+ExecStart=/home/jan/.local/bin/headscale-ddns.sh
+NoNewPrivileges=true
+PrivateTmp=true
