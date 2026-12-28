@@ -1,0 +1,32 @@
+# Paperless-ngx broker (rootless podman, jan's user scope)
+#
+# Source of truth: chezmoi — rendered by dot_config/systemd/user/paperless-redis.service
+# to ~/.config/systemd/user/paperless-redis.service. Deployed/enabled by
+# .chezmoiscripts/run_onchange_paperless_install.sh.tmpl (same as llama backends).
+#
+# - Foreground `podman run` (no -d): systemd tracks the container lifetime;
+#   ExecStartPre drops any stale/orphaned container first.
+# - --network=host so the paperless user unit can reach redis on
+#   127.0.0.1:6379 (rootless pasta cannot route back to the host).
+# - Redis binds loopback only; nothing published on the LAN.
+# - No volumes, no data persistence — the broker is disposable cache/queue.
+
+[Unit]
+Description=Paperless-ngx redis broker (rootless podman, user scope)
+Documentation=https://docs.paperless-ngx.com/configuration/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStartPre=-/usr/bin/podman rm -f paperless-redis
+ExecStart=/usr/bin/podman run --name paperless-redis --network=host \
+    docker.io/library/redis:alpine \
+    redis-server --bind 127.0.0.1 --port 6379 --save '' --appendonly no
+ExecStop=-/usr/bin/podman stop -t 30 paperless-redis
+TimeoutStopSec=60
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

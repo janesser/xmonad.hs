@@ -1,0 +1,99 @@
+#!/bin/bash
+# run_onchange_paperless_install.sh.tmpl
+#
+# Install + enable the Paperless-ngx container service (rootless podman,
+# jan's user scope) and its redis broker — same shape as the llama backends.
+#
+# Inputs (source blobs rendered by chezmoi to ~/.config/systemd/user/):
+#   dot_config/systemd/user/paperless.service
+#   dot_config/systemd/user/paperless-redis.service
+#
+# Deploys to:
+#   ~/.config/systemd/user/{paperless,paperless-redis}.service  (rendered by chezmoi)
+#   /media/passeport/paperless-ngx/{data,media,consume}              (persistent volumes on the heavy-write SSD)
+#   ~/.config/paperless/admin.env                                (0600, generated once —
+#                                                                  admin credentials + SECRET_KEY, never in git)
+#
+# Sudo is used only for commands allowed by the scoped NOPASSWD sudoers
+# drop-in (see AGENTS.md): rm (removing stale system units) and nothing else —
+# user-scope units are enabled/started with `systemctl --user`.
+#
+# Host-gated: only active on raspberrypi; renders to a no-op elsewhere.
+#
+# --- chezmoi change filter (re-run when either unit changes) ------------------
+# The SHA256 of the inputs is embedded below as a comment, so the *rendered*
+# script changes whenever an input changes and chezmoi re-runs it. On
+# unchanged applies the script is skipped entirely — no `sudo`, no prompt.
+#
+#   inputs hash: {{ print (include "dot_config/systemd/user/paperless.service") | sha256sum }} {{ print (include "dot_config/systemd/user/paperless-redis.service") | sha256sum }}
+# ------------------------------------------------------------------------------
+
+{{ if eq .chezmoi.hostname "raspberrypi" }}
+set -euo pipefail
+
+SRC_DIR="${CHEZMOI_SOURCE_DIR:-.}"
+UNIT_NAME=paperless.service
+REDIS_NAME=paperless-redis.service
+SHARE_DIR="/media/passeport/paperless-ngx"
+CONFIG_DIR="$HOME/.config/paperless"
+ENV_FILE="${CONFIG_DIR}/admin.env"
+UNIT_DEST="$HOME/.config/systemd/user/${UNIT_NAME}"
+REDIS_DEST="$HOME/.config/systemd/user/${REDIS_NAME}"
+SYSTEM_UNIT="/etc/systemd/system/${UNIT_NAME}"
+SYSTEM_REDIS_UNIT="/etc/systemd/system/${REDIS_NAME}"
+
+# ~/.config/systemd/user units are rendered by chezmoi to $HOME/.config/... —
+# `systemctl --user` needs jan's own session D-Bus bus, which is absent in
+# cz scripts: export the defaults (same idiom as llama startup script).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/1000/bus}"
+
+[ -f "${UNIT_DEST}" ] || { echo "⚠️  ${UNIT_NAME} not rendered by chezmoi yet (${UNIT_DEST} missing) — skipping."; exit 1; }
+[ -f "${REDIS_DEST}" ] || { echo "⚠️  ${REDIS_NAME} not rendered by chezmoi yet (${REDIS_DEST} missing) — skipping."; exit 1; }
+
+# --- persistent volume dirs ---------------------------------------------------
+mkdir -p "${SHARE_DIR}/data" "${SHARE_DIR}/media" "${SHARE_DIR}/consume"
+
+# --- admin credentials (generated once, never committed) ----------------------
+if [ ! -f "${ENV_FILE}" ]; then
+    mkdir -p "${CONFIG_DIR}"
+    PASS="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
+    KEY="$(head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9_-' | head -c 88)"
+    {
+        echo "PAPERLESS_ADMIN_USER=admin"
+        echo "PAPERLESS_ADMIN_PASSWORD=${PASS}"
+        echo "PAPERLESS_URL=http://$(hostname):58000"
+        echo "PAPERLESS_SECRET_KEY=${KEY}"
+    } > "${ENV_FILE}"
+    chmod 600 "${ENV_FILE}"
+    echo "🔑 First-deploy admin credentials (printed once — store them):"
+    echo "   user: admin"
+    echo "   password: ${PASS}"
+else
+    echo "✅ admin.env already present (not regenerated)."
+fi
+
+# --- remove the stale system-scope units (one-time migration) -----------------
+if [ -f "${SYSTEM_UNIT}" ] || [ -f "${SYSTEM_REDIS_UNIT}" ]; then
+    echo "⚠️  removing stale system-scope unit(s)..."
+    sudo -n systemctl --system stop "${UNIT_NAME}" 2>/dev/null || true
+    sudo -n systemctl --system disable "${UNIT_NAME}" 2>/dev/null || true
+    sudo -n systemctl --system stop "${REDIS_NAME}" 2>/dev/null || true
+    sudo -n systemctl --system disable "${REDIS_NAME}" 2>/dev/null || true
+    [ -f "${SYSTEM_UNIT}" ] && sudo rm -f "${SYSTEM_UNIT}"
+    [ -f "${SYSTEM_REDIS_UNIT}" ] && sudo rm -f "${SYSTEM_REDIS_UNIT}"
+    sudo -n systemctl --system daemon-reload 2>/dev/null || true
+fi
+
+# --- enable + start in jan's user scope ----------------------------------------
+systemctl --user daemon-reload || true
+systemctl --user enable --now "${REDIS_NAME}"
+systemctl --user enable --now "${UNIT_NAME}"
+
+echo "✅ ${UNIT_NAME} + ${REDIS_NAME} enabled (user scope)."
+echo "   UI: http://<this-host>:58000/  (first boot takes ~30-60 s)"
+echo "   Check: systemctl --user status ${UNIT_NAME}"
+{{ else }}
+# not the Paperless host — nothing to do.
+exit 0
+{{ end }}
