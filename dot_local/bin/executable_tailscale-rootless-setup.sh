@@ -37,8 +37,10 @@
 #     The env file may also set TS_LOGIN_SERVER.
 #   - Without a key (CLI or env file), enrollment is interactive:
 #     `tailscale up` prints a login URL and waits for you to authorize.
-#   - Idempotent: re-running keeps node identity (state file) and unit;
-#     an already-enrolled node never needs a key.
+#   - Idempotent: re-running keeps node identity and unit; enrollment is
+#     decided by the daemon's BackendState (status --json), never by the
+#     state file's existence (tailscaled creates it before first login).
+#     An already-enrolled node never needs a key.
 #   - TS_VERSION is a deliberate pin — the rootless-verified version.
 #     Bump only after testing on one machine first.
 #   - Tags are never applied here; assign them server-side (preauth key
@@ -204,28 +206,50 @@ if ! loginctl show-user "$(id -un)" -p Linger 2>/dev/null | grep -q '^Linger=yes
 fi
 
 # --- wait for the daemon, then enroll ----------------------------------------
+# Two traps this section has to avoid (both hit on 2026-12-28, flowerpower):
+#   * `tailscale status` exits non-zero while logged out, so it cannot double
+#     as a liveness probe — `status --json` answers in every backend state.
+#   * tailscaled creates the state file on first daemon start, long before any
+#     login — so its existence proves nothing about enrollment. BackendState
+#     is the only reliable signal.
+backend_state() {
+  # Prints the daemon's BackendState (e.g. NeedsLogin, Running), or empty when
+  # the socket is not answering yet. Never fails (set -e safe).
+  local json
+  json="$("${TS_CLI[@]}" status --json 2>/dev/null || true)"
+  printf '%s' "$json" |
+    sed -nE 's/.*"BackendState": *"([^"]+)".*/\1/p' | head -1
+}
+
+state=""
 for _ in $(seq 1 15); do
-  if "${TS_CLI[@]}" status >/dev/null 2>&1; then break; fi
+  state="$(backend_state)"
+  [[ -n "$state" ]] && break
   sleep 1
 done
-"${TS_CLI[@]}" status >/dev/null 2>&1 \
-  || die "tailscaled did not come up — check: journalctl --user -u tailscaled, or $TS_LOG"
+[[ -n "$state" ]] ||
+  die "tailscaled did not come up — check: journalctl --user -u tailscaled, or $TS_LOG"
 
 up_args=(up --login-server="$LOGIN_SERVER")
 if [[ -n "$NODE_HOSTNAME" ]]; then
   up_args+=(--hostname "$NODE_HOSTNAME")
 fi
 
-if [[ -f "$TS_STATE" ]]; then
-  log "existing state file found — node stays enrolled, daemon reconnects on its own"
-elif [[ -n "$AUTH_KEY" ]]; then
-  log "enrolling with preauth key (unattended)"
-  "${TS_CLI[@]}" "${up_args[@]}" --auth-key "$AUTH_KEY"
-else
-  log "interactive enrollment: a login URL will be printed below."
-  log "open it in a browser to authorize this node; the script waits."
-  "${TS_CLI[@]}" "${up_args[@]}"
-fi
+case "$state" in
+  Running|Starting)
+    log "BackendState=$state — node already enrolled; daemon reconnects on its own"
+    ;;
+  *)
+    if [[ -n "$AUTH_KEY" ]]; then
+      log "enrolling with preauth key (unattended) [BackendState=$state]"
+      "${TS_CLI[@]}" "${up_args[@]}" --auth-key "$AUTH_KEY"
+    else
+      log "interactive enrollment: a login URL will be printed below."
+      log "open it in a browser to authorize this node; the script waits."
+      "${TS_CLI[@]}" "${up_args[@]}"
+    fi
+    ;;
+esac
 
 log "done. node status:"
 "${TS_CLI[@]}" status || true
