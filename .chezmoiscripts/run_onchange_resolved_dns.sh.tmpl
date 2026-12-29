@@ -14,24 +14,28 @@
 #   sudo printf 'search fritz.box\nnameserver 192.168.178.1\n' | sudo tee /etc/resolv.conf
 #   sudo rm /etc/NetworkManager/conf.d/20-dns-resolved.conf
 #   sudo systemctl restart NetworkManager
+#   sudo tailscale set --accept-dns=true   # restore tailscale DNS if the gate disabled it
 
 {{ if eq .chezmoi.hostname "raspberrypi" }}
 set -euo pipefail
 
 # User manager access from a chezmoi script has no login session by default.
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
-export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/1000/bus}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
 
 DROPIN=/etc/NetworkManager/conf.d/20-dns-resolved.conf
 STUB_TARGET=/run/systemd/resolve/stub-resolv.conf
 
 fatal() { echo "❌ $1" >&2; exit 1; }
 
-# 1. Install systemd-resolved when dpkg says it is absent.
-if dpkg -s systemd-resolved >/dev/null 2>&1; then
+# 1. Install systemd-resolved when it is not fully installed. dpkg -s exits 0
+#    even in config-files state, so check the status string instead; run a
+#    best-effort apt-get update first (a fresh box may carry a stale index).
+if [ "$(dpkg-query -W -f='${Status}' systemd-resolved 2>/dev/null || true)" = "install ok installed" ]; then
     echo "✅ systemd-resolved already installed."
 else
     echo "installing systemd-resolved..."
+    sudo apt-get update || echo "⚠️  apt-get update failed — installing against the current index."
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y systemd-resolved
     echo "✅ systemd-resolved installed."
 fi
@@ -42,11 +46,40 @@ echo "✅ systemd-resolved enabled and started."
 
 # 3. Point /etc/resolv.conf at the stub (dpkg postinst usually does this;
 #    this is the backstop for the NM-written regular file).
+relinked=0
 if [ ! -L /etc/resolv.conf ] || [ "$(readlink -f /etc/resolv.conf)" != "$STUB_TARGET" ]; then
     sudo ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+    relinked=1
     echo "✅ /etc/resolv.conf now symlinks to ../run/systemd/resolve/stub-resolv.conf."
 else
     echo "✅ /etc/resolv.conf already links to the stub."
+fi
+
+# tailscaled picks its DNS mode ONCE at startup from the shape of
+# /etc/resolv.conf. A daemon that started before systemd-resolved existed
+# stays in resolvconf mode and tramples the stub straight back into a
+# regular file ("resolv.conf changed from what we expected" — observed
+# 29 Dec 15:44:13, the same second as a re-link), which would fail the
+# step-6 stub assertion. The re-link above is exactly the moment the shape
+# changed, so re-evaluate the mode once: restart tailscaled so it
+# re-detects resolved and pushes its DNS over D-Bus instead of owning the
+# file. Steady state (stub already in place) skips the restart entirely —
+# no mesh blip on routine applies.
+if [ "$relinked" -eq 1 ]; then
+    echo "✅ re-linked the stub — restarting tailscaled so it re-detects resolved."
+    sudo systemctl restart tailscaled
+    # Bounded wait so the step-6 gate does not race a cold daemon: up to 30 s
+    # for BackendState=Running (headscale is local; reconnect is usually <5 s).
+    for _ in $(seq 1 30); do
+        if tailscale status --json 2>/dev/null |
+            grep -Eq '"BackendState"[[:space:]]*:[[:space:]]*"Running"'; then
+            break
+        fi
+        sleep 1
+    done
+    tailscale status --json 2>/dev/null |
+        grep -Eq '"BackendState"[[:space:]]*:[[:space:]]*"Running"' ||
+        echo "⚠️  tailscaled not Running 30 s after the restart — the gate below will diagnose."
 fi
 
 # 4. NM drop-in: keep feeding the connection's DNS (fritz.box search +
@@ -69,7 +102,8 @@ fi
 # 5. Wait until the resolver actually answers (bounded retries; the NM
 #    restart causes a brief blip). resolvectl statistics is NOT a usable
 #    probe here (varlink Monitor demands interactive auth even when
-#    healthy), so probe a real resolution through the stub.
+#    healthy), so probe a real resolution via resolvectl — note this talks
+#    to resolved over D-Bus, NOT through the /etc/resolv.conf stub.
 dns_ready=0
 for _attempt in 1 2; do
     for _ in $(seq 1 20); do
@@ -97,24 +131,47 @@ echo "✅ resolver stub answers."
 #    resolution — disable its DNS accept and re-gate. MagicDNS additionally
 #    requires tailscale's DNS-accept to be on (the spec's failure mode:
 #    "check tailscale accept-dns + resolved; re-gate").
+#
+# accept-dns memory: once branch 1 has disabled accept-dns in this run, branch
+# 2 must never re-enable it — a "~."-iff-accept-dns state would otherwise
+# ping-pong for all 15 attempts and then fatal with a misleading message. If
+# the FQDN fails to resolve after the disable, the fatal path dumps the real
+# state instead (the loop itself swallows errors: a missing tailscale CLI or a
+# dead resolver would otherwise look identical to a DNS problem).
 gate_ok=0
+acceptdns_disabled=0
 for _ in $(seq 1 15); do
     dom=$(resolvectl domain 2>/dev/null || true)
     if grep -q '~\.' <<<"$dom"; then
         echo "⚠️  default-route domain (~.) present — running: sudo tailscale set --accept-dns=false"
         sudo tailscale set --accept-dns=false
-    elif tailscale debug prefs 2>/dev/null | grep -q '"CorpDNS": false'; then
+        acceptdns_disabled=1
+    elif [ "$acceptdns_disabled" -eq 0 ] &&
+        tailscale debug prefs 2>/dev/null | grep -Eq '"CorpDNS"[[:space:]]*:[[:space:]]*false'; then
         echo "⚠️  tailscale DNS-accept off — running: sudo tailscale set --accept-dns=true"
         sudo tailscale set --accept-dns=true
-    elif resolvectl query cyberkleiber.spore.tailnet 2>/dev/null | grep -q '100\.64\.0\.1'; then
+    elif resolvectl query cyberkleiber.spore.tailnet 2>/dev/null |
+        awk '{ for (i = 1; i <= NF; i++) if ($i == "100.64.0.1") found = 1 } END { exit !found }'; then
         gate_ok=1
         break
     fi
     sleep 1
 done
 if [ "$gate_ok" -ne 1 ]; then
-    resolvectl domain || true
-    fatal "split-DNS gate failed: MagicDNS name does not resolve and no ~. leak was seen."
+    echo "---- gate diagnostics ----" >&2
+    tailscale debug prefs >&2 2>&1 || echo "(tailscale debug prefs failed — CLI missing or daemon down?)" >&2
+    resolvectl domain >&2 2>&1 || echo "(resolvectl domain failed — resolver down?)" >&2
+    ls -la /etc/resolv.conf >&2 || true
+    fatal "split-DNS gate failed: MagicDNS name does not resolve after 15 attempts (accept-dns disabled in-run: $acceptdns_disabled)."
+fi
+# Fail-closed invariant: /etc/resolv.conf must be a symlink to resolved's stub.
+# Step 3 re-links it, but tailscale was observed replacing it with a regular
+# "resolvconf-overwrite" file (29 Dec 15:44) while every gate still passed —
+# the probes above go through resolved's D-Bus API and the bare-name row is
+# masked by the hosts pin. Assert the shape explicitly so the drift fatals.
+if [ ! -L /etc/resolv.conf ] || [ "$(readlink -f /etc/resolv.conf)" != "$STUB_TARGET" ]; then
+    ls -la /etc/resolv.conf >&2
+    fatal "/etc/resolv.conf is not a symlink to $STUB_TARGET (tailscale or NM overwrote it)."
 fi
 echo "✅ split-DNS gate: no ~. leak, MagicDNS resolves via the mesh, FRITZ!Box keeps everything else."
 
@@ -126,7 +183,9 @@ dns_check() {
     local out
     for _ in 1 2 3 4 5; do
         out=$("$@" 2>/dev/null || true)
-        if grep -qF -- "$want" <<<"$out"; then
+        # Whole-field match: an unanchored grep -qF would let 100.64.0.10 pass
+        # a check for 100.64.0.1.
+        if awk -v ip="$want" '{ for (i = 1; i <= NF; i++) if ($i == ip) found = 1 } END { exit !found }' <<<"$out"; then
             echo "✅ $label -> $want"
             return 0
         fi
@@ -134,12 +193,18 @@ dns_check() {
     done
     return 1
 }
+# 100.64.0.1 = cyberkleiber's tailnet IP per headscale nodes list; update here if it moves.
 dns_check "resolvectl query cyberkleiber.spore.tailnet" "100.64.0.1" \
     resolvectl query cyberkleiber.spore.tailnet \
     || fatal "MagicDNS query cyberkleiber.spore.tailnet did not yield 100.64.0.1."
+# Bare-name row depends on run_onchange_hosts_pin.sh having run first (chezmoi
+# runs run_onchange scripts lexically: hosts_pin < resolved_dns). If that
+# script ever fatals alone, /etc/hosts carries no pin and this row fails —
+# fix the pin script and re-run, or pin by hand: 192.168.178.59  cyberkleiber
 dns_check "getent hosts cyberkleiber" "192.168.178.59" \
     getent hosts cyberkleiber \
     || fatal "bare name cyberkleiber did not resolve to 192.168.178.59 (SSH failsafe at risk)."
+# 95.222.98.173 = spore.esserjan.de DDNS A record; update here if it moves.
 dns_check "getent ahostsv4 spore.esserjan.de" "95.222.98.173" \
     getent ahostsv4 spore.esserjan.de \
     || fatal "spore.esserjan.de did not resolve to 95.222.98.173."

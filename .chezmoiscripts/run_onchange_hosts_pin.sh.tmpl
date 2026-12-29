@@ -36,9 +36,12 @@ PIN="192.168.178.59	cyberkleiber"
 tmp=$(mktemp /tmp/hosts-pin.XXXXXX)
 # Drop any previous managed block and the superseded manual stopgap line,
 # keeping every other line untouched, then append the fresh pin block.
+# Markers are prefix-matched (stable substring), not exact-line-matched: a
+# hand-edited marker (trailing whitespace etc.) would otherwise orphan the
+# old block instead of having it removed.
 awk -v b="$BEGIN" -v e="$END" '
-    $0 == b { inblock = 1; next }
-    $0 == e { inblock = 0; next }
+    index($0, b) == 1 { inblock = 1; next }
+    index($0, e) == 1 { inblock = 0; next }
     !inblock && $0 !~ /^192\.168\.178\.59[ \t]+cyberkleiber\.fritz\.box\.explicit[ \t]*$/ { print }
 ' "$HOSTS" > "$tmp"
 printf '%s\n%s\n%s\n' "$BEGIN" "$PIN" "$END" >> "$tmp"
@@ -52,13 +55,18 @@ else
     echo "✅ /etc/hosts: bare cyberkleiber pinned to 192.168.178.59."
 fi
 
-# The pin itself must hold (nsswitch: files before resolve).
-getent hosts cyberkleiber | grep -q '^192\.168\.178\.59[[:space:]]' \
-    || { echo "❌ pin verification failed: getent cyberkleiber != 192.168.178.59" >&2; exit 1; }
+# The pin itself must hold (nsswitch: files before resolve). head -1 first:
+# getent prints every matching line, and a stale hand-added bare
+# `cyberkleiber` entry earlier in /etc/hosts is what nsswitch would actually
+# prefer — so the FIRST line is the one that must carry the pin, or the apply
+# must fatal instead of passing silently on a later line.
+getent hosts cyberkleiber | head -1 | grep -q '^192\.168\.178\.59[[:space:]]' \
+    || { echo "❌ pin verification failed: first getent cyberkleiber line != 192.168.178.59" >&2; exit 1; }
 
 # Best-effort end-to-end failsafe proof (non-fatal: a transient ssh hiccup
 # must not fail the whole apply; the hosts state above is already correct).
-if ssh -o BatchMode=yes -o ConnectTimeout=6 cyberkleiber true 2>/dev/null; then
+# timeout 20 bounds a stalled handshake so it cannot hang chezmoi apply.
+if timeout 20 ssh -o BatchMode=yes -o ConnectTimeout=6 cyberkleiber true 2>/dev/null; then
     echo "✅ SSH failsafe verified: ssh cyberkleiber -> LAN."
 else
     echo "⚠️  ssh cyberkleiber did not verify right now — recheck: ssh -o BatchMode=yes cyberkleiber true"

@@ -225,7 +225,19 @@ PY
   [ -z "$note" ] && note="no strata slots listed"
   echo "opencode.json: $note"
   if [ "$marker" = CHANGED ]; then
-    chezmoi_readd "$cfg"
+    # baseURLs are host-dependent (bare cyberkleiber where a strata CLI
+    # exists, FQDN elsewhere) and the source is fleet-shared: re-adding here
+    # would make the committed source oscillate last-writer-wins between the
+    # two forms — and the FQDN form is unresolvable on cyberkleiber itself
+    # (rootless/no-TUN). Host-dependent content must be re-added deliberately
+    # after reviewing which host's form the shared source should hold. The
+    # local ~/.config/opencode/opencode.json is already updated either way.
+    if grep -q 'baseURL ->' <<<"$note"; then
+      echo "warning: strata baseURL(s) changed — NOT chezmoi re-adding the fleet-shared source (host-dependent baseURLs; see script comment)." >&2
+      echo "warning: review which host's baseURL form belongs in the source, then run 'chezmoi re-add $cfg' deliberately." >&2
+    else
+      chezmoi_readd "$cfg"
+    fi
   fi
   if [ "$strata_host" = "cyberkleiber.spore.tailnet" ]; then
     echo "note: mesh FQDN base URLs — rootless clients must export HTTP_PROXY=http://localhost:1055 NO_PROXY=localhost,127.0.0.1 so tailscaled resolves+dials cyberkleiber.spore.tailnet"

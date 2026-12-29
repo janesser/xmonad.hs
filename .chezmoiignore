@@ -45,8 +45,9 @@ _bmad*
 .config/tailscale/enroll.env
 {{- end }}
 
-# The rootless tailscale CLI wrapper is only useful on flowerpower (inverse
-# of the headscale gate above: ignore on every OTHER host).
+# The rootless tailscale CLI wrapper is only useful on flowerpower. Same gate
+# shape as the headscale block above (`ne <host>`: ignore on every host but the
+# target) — only the target differs, flowerpower instead of raspberrypi.
 {{- if ne .chezmoi.hostname "flowerpower" }}
 .local/bin/headscale.sh
 {{- end }}

@@ -33,9 +33,17 @@ Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
 # guard 403s any Host that is not a local name/IP unless it is listed here;
 # $STRATA_ALLOWED_HOSTS is merged with the config's allowed_hosts (additive —
 # loopback/IP/bare-name access unchanged), and the spawned server inherits
-# unit env (verified 2026-12-29 via /proc/<serve.server>/environ).
+# unit env (verified 2026-12-29 via /proc/<serve.server>/environ; the
+# ExecStartPost gate below re-proves it on every start with a real FQDN-Host
+# request, so a dropped/typoed line fails the unit instead of shipping 403s).
 Environment=STRATA_ALLOWED_HOSTS=cyberkleiber.spore.tailnet
 ExecStart=/media/sailor/projs/Strata/terminal/bin/strata runtime start --profile launch-qwen4-ultra-sxm2
+# FQDN-Host health gate: poll :8093/health carrying the FQDN Host header
+# (the one request shape that proves STRATA_ALLOWED_HOSTS took effect) until
+# it answers 200. Bounded ~90 x 5s so model load (minutes) fits inside
+# TimeoutStartSec=20min; persistent non-200 fails the unit so
+# `systemctl --user is-active`/journal show it.
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 90); do [ "$(curl -s -o /dev/null -w %%{http_code} -H "Host: cyberkleiber.spore.tailnet" http://127.0.0.1:8093/health)" = "200" ] && exit 0; sleep 5; done; echo "strata FQDN-Host health gate failed: :8093/health with Host cyberkleiber.spore.tailnet did not answer 200 within ~8min — check STRATA_ALLOWED_HOSTS (403 = env missing/wrong) and journalctl --user -u strata-card1-qwen4" >&2; exit 1'
 ExecStop=/media/sailor/projs/Strata/terminal/bin/strata runtime stop --profile launch-qwen4-ultra-sxm2
 
 [Install]
