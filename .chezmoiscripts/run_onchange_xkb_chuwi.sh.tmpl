@@ -18,7 +18,9 @@
 #   sudo localectl set-x11-keymap de pc105 chuwi_ubook_xpro --no-convert
 # /etc/vconsole.conf is owned by systemd-localed; localectl writes
 # XKBVARIANT there and validates the change by compiling the keymap.
-# Omarchy then feeds layout+variant to Hyprland.
+# Hyprland reads vconsole.conf; mangowc does NOT — for mangowc the variant
+# must also be set in ~/.config/mango/cfg/input.conf (xkb_rules_variant,
+# managed as dot_config/mango/cfg/input.conf in this repo).
 #
 # Sudo is required for the /etc install; it is scoped to the drop-in
 # documented in AGENTS.md.

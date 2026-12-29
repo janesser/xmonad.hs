@@ -18,7 +18,10 @@
 // the 2023-08 DIN revision).
 //
 // Select with: sudo localectl set-x11-keymap de pc105 chuwi_ubook_xpro --no-convert
-// (writes XKBVARIANT into /etc/vconsole.conf; Omarchy feeds it to Hyprland.)
+// (writes XKBVARIANT into /etc/vconsole.conf; Hyprland reads that. mangowc
+// does NOT read vconsole.conf — it needs xkb_rules_variant =
+// chuwi_ubook_xpro in ~/.config/mango/cfg/input.conf; see
+// dot_config/mango/cfg/input.conf, managed in this repo.)
 
 partial alphanumeric_keys
 xkb_symbols "chuwi_ubook_xpro" {

@@ -4,33 +4,43 @@
 
 ## special pipe-key combo (tablet keyboard)
 
-    sudo cp usr/share/X11/xkb/symbols/de.chuwi_ubook_xpro /usr/share/X11/xkb/symbols/de.chuwi_ubook_xpro
-    sudo cp etc/default/keyboard /etc/default/keyboard
+The 104-key keyboard cover has no key emitting `<LSGT>` (`KEY_102ND`), so the
+stock `de(basic)` bindings for `|`, `<`, `>` are unreachable. Fixed with the
+xkb variant `de(chuwi_ubook_xpro)` — a 27-line file defining only that
+variant, deployed system-wide to `/etc/xkb/symbols/de` (searched before the
+packaged xkeyboard-config) by `.chezmoiscripts/run_onchange_xkb_chuwi.sh.tmpl`
+from `etc/xkb/symbols/de`:
 
-  After reboot, verify
+    AltGr+Y         -> |
+    AltGr+Shift+Y   -> <
+    AltGr+Shift+X   -> >
 
-    setxkbmap -print
-        # output
-        xkb_keymap {
-                xkb_keycodes  { include "evdev+aliases(qwerty)" };
-                xkb_types     { include "complete"      };
-                xkb_compat    { include "complete"      };
-                xkb_symbols   { include "pc+de.chuwi_ubook_xpro+inet(evdev)"    };
-                xkb_geometry  { include "pc(pc105)"     };
-        };
+(Trade: `»` and `›‹` give up those slots — settled 2026-10, rationale in
+`forge-chuwi-xkb-report.html`.)
+
+Activation — two layers, both required:
+
+1. System level (tty console + compositors that read vconsole, e.g. Hyprland):
+
+       sudo localectl set-x11-keymap de pc105 chuwi_ubook_xpro --no-convert
+
+2. mangowc does **not** read `/etc/vconsole.conf` (verified against the
+   binary: it only knows `xkb_rules_*` config keys). The variant must be
+   named in `~/.config/mango/cfg/input.conf` (chezmoi:
+   `dot_config/mango/cfg/input.conf`):
+
+       xkb_rules_model = pc105
+       xkb_rules_variant = chuwi_ubook_xpro
+
+   then restart the session. (Working since 2026-12-29.)
+
+Verify:
+
+    localectl status   # X11 Variant: chuwi_ubook_xpro
+    xkbcli compile-keymap --test --rules evdev --model pc105 --layout de --variant chuwi_ubook_xpro
 
   Good guide here:
   https://medium.com/@damko/a-simple-humble-but-comprehensive-guide-to-xkb-for-linux-6f1ad5e13450
-
-  Chuwi specific parts
-
-    diff usr/share/X11/xkb/symbols/de.chuwi_ubook_xpro /usr/share/X11/xkb/symbols/de
-        29,30c29,30
-        <     key <AB01>        {[          y,          Y,              bar,          less ]}; // » › CHUWI MODIF
-        <     key <AB02>        {[          x,          X,    guillemotleft,          greater ]}; // « ‹ CHUWI MODIF
-        ---
-        >     key <AB01>        {[          y,          Y,   guillemotright,          U203A ]}; // » ›
-        >     key <AB02>        {[          x,          X,    guillemotleft,          U2039 ]}; // « ‹
 
 ## Chuwi Camera Fixing WIP
 
