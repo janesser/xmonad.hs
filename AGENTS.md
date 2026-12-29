@@ -338,6 +338,16 @@ reports live status unavailable, and a set lands in the local project memory
 (visible on this box only) — re-issue the set when the hub is back if it must
 be shared.
 
+Rootless-tailscale clients (flowerpower) have no route into the tailnet and
+the plugin has no proxy support, so they reach the hub through a local
+TLS-passthrough bridge (`mnene-hub-bridge.service` → proxy :1055 → hub
+:8083; enrollment file `~/.config/opencode-mnene/hub-client.json` is a
+local-only secret, never chezmoi-managed, `hub_url`
+`https://localhost:18083`). `SHARED MEMORY DISABLED` there means: check the
+bridge unit, the enrollment file, and whether opencode was restarted since
+the file appeared. Full rationale + enroll steps:
+`discoveries/ai-server/mnene-hub-client-bridge.md`.
+
 ### Status buckets
 
 (The six words live in the shared vocabulary of pi-hermes-memory —
