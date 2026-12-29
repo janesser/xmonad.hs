@@ -66,29 +66,47 @@ else
     echo "✅ $DROPIN already correct; NetworkManager left alone."
 fi
 
-# 5. Wait until the stub answers (bounded retries).
-stub_ready=0
-for _ in $(seq 1 30); do
-    if resolvectl statistics >/dev/null 2>&1; then
-        stub_ready=1
-        break
-    fi
-    sleep 1
+# 5. Wait until the resolver actually answers (bounded retries; the NM
+#    restart causes a brief blip). resolvectl statistics is NOT a usable
+#    probe here (varlink Monitor demands interactive auth even when
+#    healthy), so probe a real resolution through the stub.
+dns_ready=0
+for _attempt in 1 2; do
+    for _ in $(seq 1 20); do
+        if timeout 5 resolvectl query fritz.box >/dev/null 2>&1; then
+            dns_ready=1
+            break
+        fi
+        sleep 1
+    done
+    [ "$dns_ready" -eq 1 ] && break
+    # Observed 2026-12-29: resolved can come up stuck (bus name never
+    # owned) after the NM restart; a single restart clears it.
+    echo "⚠️  resolver not answering — restarting systemd-resolved once."
+    sudo systemctl restart systemd-resolved
+    sleep 2
 done
-[ "$stub_ready" -eq 1 ] || fatal "systemd-resolved stub did not answer within 30 s (resolvectl statistics)."
+[ "$dns_ready" -eq 1 ] || fatal "systemd-resolved did not answer within the bounded retries."
 echo "✅ resolver stub answers."
 
-# 6. SPLIT-DNS GATE: poll resolvectl domain up to ~15 s. Expect only
-#    ~spore.tailnet and no default-route domain (~.). A ~. leak means
-#    tailscale would take over the default route — disable its DNS accept
-#    and re-gate.
+# 6. SPLIT-DNS GATE. With headscale magic_dns + override_local_dns=false on
+#    tailscale 1.106 the split lands as: global search domains
+#    (fritz.box + spore.tailnet) and the MagicDNS resolver as global server,
+#    with NO default-route domain (~.) anywhere and the physical NICs keeping
+#    the FRITZ!Box. A ~. leak means tailscale would take over default
+#    resolution — disable its DNS accept and re-gate. MagicDNS additionally
+#    requires tailscale's DNS-accept to be on (the spec's failure mode:
+#    "check tailscale accept-dns + resolved; re-gate").
 gate_ok=0
 for _ in $(seq 1 15); do
     dom=$(resolvectl domain 2>/dev/null || true)
     if grep -q '~\.' <<<"$dom"; then
         echo "⚠️  default-route domain (~.) present — running: sudo tailscale set --accept-dns=false"
         sudo tailscale set --accept-dns=false
-    elif grep -q '~spore\.tailnet' <<<"$dom"; then
+    elif tailscale debug prefs 2>/dev/null | grep -q '"CorpDNS": false'; then
+        echo "⚠️  tailscale DNS-accept off — running: sudo tailscale set --accept-dns=true"
+        sudo tailscale set --accept-dns=true
+    elif resolvectl query cyberkleiber.spore.tailnet 2>/dev/null | grep -q '100\.64\.0\.1'; then
         gate_ok=1
         break
     fi
@@ -96,9 +114,9 @@ for _ in $(seq 1 15); do
 done
 if [ "$gate_ok" -ne 1 ]; then
     resolvectl domain || true
-    fatal "split-DNS gate failed: ~spore.tailnet not routed (and no ~. leak handled)."
+    fatal "split-DNS gate failed: MagicDNS name does not resolve and no ~. leak was seen."
 fi
-echo "✅ split-DNS gate: only ~spore.tailnet routed to the mesh."
+echo "✅ split-DNS gate: no ~. leak, MagicDNS resolves via the mesh, FRITZ!Box keeps everything else."
 
 # 7. Matrix DNS rows as FATAL checks (bounded retries — resolved may need a
 #    moment after the NM restart).
