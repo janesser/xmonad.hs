@@ -2,7 +2,11 @@
 # (llamacpp-card2 :8082, strata-card2-qwen4 :8091, strata-card2-mistral5 :8092,
 # sdcpp-card2 :8070), mutually exclusive via Conflicts=. Renamed from sd-card2 on
 # 2026-12-27; switch with `switch-ai-backend.sh sdcpp` (legacy alias: image).
-# Manual start only — not boot-enabled. Conflicts= stops the strata / llamacpp units.
+# Boot default on card 2 since 2026-12-29 (strata-card2-qwen4 went manual-only
+# the same day). Conflicts= stops the strata / llamacpp units. WorkingDirectory +
+# models live on /media/sailor (fstab, mounted at boot): wait for
+# media-sailor.mount like the strata units — the old media-passeport.mount
+# dependency was stale (that fstab entry is commented out).
 # --listen-ip 0.0.0.0 because sd-server defaults to 127.0.0.1; LAN-wide access needs the
 # wildcard bind (like the strata profiles, which set host=0.0.0.0).
 # Startup args pin the default setup (MOSS smoke: diffusion + abliterated encoder + VAE +
@@ -11,8 +15,8 @@
 # or the CLI path (see sd-cli skill).
 [Unit]
 Description=sd.cpp server on card 2 (:8070, PCIe V100)
-After=local-fs.target media-passeport.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
-Wants=nvidia-persistenced.service
+After=local-fs.target media-sailor.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
+Wants=media-sailor.mount nvidia-persistenced.service
 Conflicts=llamacpp-card2.service strata-card2-qwen4.service strata-card2-mistral5.service
 
 [Service]
@@ -28,3 +32,6 @@ KillSignal=SIGTERM
 TimeoutStopSec=30
 Restart=on-failure
 RestartSec=5
+
+[Install]
+WantedBy=default.target

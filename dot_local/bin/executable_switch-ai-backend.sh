@@ -7,8 +7,9 @@
 #   strata-card2-mistral5   Strata / Mistral 5 Nano (NemoChonk)   (:8092)
 #   sdcpp-card2             sd.cpp image server                   (:8070)
 # All four are user units with Conflicts= between them, so starting one stops the
-# others. Boot default on card 2 is strata-card2-qwen4 (boot-enabled); all four
-# are still manual-switchable here and preempting a running server is always the
+# others. Boot default on card 2 is sdcpp-card2 (boot-enabled since 2026-12-29;
+# strata-card2-qwen4 went manual-only the same day); all four are still
+# manual-switchable here and preempting a running server is always the
 # caller's choice (never do it silently from an agent).
 #
 #   llamacpp | qwen4 | mistral5 | sdcpp | status

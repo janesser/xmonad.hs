@@ -8,16 +8,16 @@
 # Strata measured DFlash 2 drafting at 1.08x on this card (below its 1.10x keep
 # threshold) and runs plain decoding (~49 tok/s) — the profile pins --draft off.
 #
-# One card, one owner: Conflicts= makes the two units mutually exclusive - starting
-# either one stops the other. Manual start only — NOT boot-enabled (llamacpp-card1
-# :8081 is the card-1 boot default, so it holds the card at boot; starting this unit
-# swaps to Strata at runtime). The model files live on /media/sailor (fstab, mounted
-# at boot): wait for it.
+# One card, one owner: Conflicts= makes the card-1 units mutually exclusive -
+# starting any one stops the others. Manual start only — NOT boot-enabled: since
+# 2026-12-29 the card-1 boot default is strata-card1-qwen4 (:8093, Qwen4
+# Ultra); llamacpp-card1 (:8081) went manual-only the same day. The model files
+# live on /media/sailor (fstab, mounted at boot): wait for it.
 
 [Unit]
 Description=Strata: Caveling-2-Mini on card 1 (:8090, V100 SXM2 CUDA0)
 Documentation=https://github.com/Niko1221/Strata/blob/main/docs/TERMINAL_LAUNCH.md
-Conflicts=llamacpp-card1.service
+Conflicts=llamacpp-card1.service strata-card1-qwen4.service
 After=llamacpp-card1.service media-sailor.mount
 Wants=media-sailor.mount
 

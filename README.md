@@ -551,26 +551,31 @@ and
 
     systemctl enable nvidia-suspend.service
 
-##### llama.cpp server: runs at startup (no login)
+##### AI-server backends: what runs at startup (no login)
 
-`restart-llamacpp.sh` is started at every boot — even before anyone logs
-in — by the **user** unit `~/.config/systemd/user/llamacpp-card1.service`
-(`WantedBy=default.target`; renamed from `llama-cuda` on 2026-12-26). It starts
-without a logged-in session because jan has `loginctl enable-linger` (Linger=yes),
-which keeps the user manager alive at boot. Card 1 is llama-only at boot:
-`strata-card1` stays manual — starting it swaps to Strata at runtime.
+jan has `loginctl enable-linger` (Linger=yes), which keeps the user manager
+alive at boot, so the **user** units in `~/.config/systemd/user/` start before
+anyone logs in. Since 2026-12-29 the boot defaults are:
 
-- Provisioned by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh` (uses the
-  scoped NOPASSWD sudoers drop-in; `systemctl --user enable --now`).
+- **Card 1 (V100 SXM2):** `strata-card1-qwen4` — Strata serving
+  Qwen4-35B-A3B Ultra on :8093 (saved profile `launch-qwen4-ultra-sxm2`).
+- **Card 2 (V100 PCIe):** `sdcpp-card2` — the sd.cpp image server on :8070.
+
+Everything else is manual-switchable (per-card `Conflicts=` makes starting one
+stop the others): `llamacpp-card1` (:8081, the card-1 boot default until
+2026-12-29), `strata-card1` (:8090), `llamacpp-card2` (:8082),
+`strata-card2-qwen4` (:8091), `strata-card2-mistral5` (:8092). Card 2's four
+servers switch via `switch-ai-backend.sh {llamacpp|qwen4|mistral5|sdcpp}`;
+card 1 has no switch script (start/stop the units by hand).
+
+- `llamacpp-card1` is provisioned by
+  `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh` (uses the scoped
+  sudoers drop-in; `systemctl --user enable --now` at provision time).
 - The huggingface-hub bind-mount lives in `/etc/fstab` (`bind,nofail`), so the
   hub is already mounted at boot and the script never needs `sudo mount`
   (mount/umount aren't passwordless here).
-- Card 2 has no boot unit by default — `strata-card2-qwen4` is the card-2 boot
-  default; all four card-2 servers are manual-switchable via
-  `switch-ai-backend.sh {llamacpp|qwen4|mistral5|sdcpp}` (`llamacpp-card2` is NOT
-  enabled at boot).
-- Restart manually: `systemctl --user restart llamacpp-card1` (or `llamacpp-card2`)
-- Logs: `journalctl --user -u llamacpp-card1 -f`
+- Restart manually: `systemctl --user restart <unit>` (e.g. `llamacpp-card1`)
+- Logs: `journalctl --user -u <unit> -f`
 
 #### generic chat: unsloth
 

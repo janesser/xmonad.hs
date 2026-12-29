@@ -219,24 +219,29 @@ growing as more secrets are added — refresh this figure when it changes.
   keyring committed in the clear — **not** concealed. It is not one of the `.age`
   files.
 
-## Backend: llama.cpp server at boot
+## Backends at boot
 
-The llama.cpp server is a **backend** service, not a user dotfile. It is started
-at every boot (before any login) by a *user* systemd unit —
-`~/.config/systemd/user/llamacpp-card1.service` (`WantedBy=default.target`;
-renamed from `llama-cuda.service` on 2026-12-26) — provisioned
-by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh`. The user manager is up at
-boot because jan has `Linger=yes`, so the boot availability is unchanged. The other
-two backends (`llamacpp-card2`, :8082 on card 2, and the hub, :8083) follow the
-same pattern: user-scope units that started with a session, each in its own run script.
+The AI-server backends are **backend** services, not user dotfiles. They run as
+*user* systemd units under `~/.config/systemd/user/`; jan has `Linger=yes`, so
+the user manager is up at boot and they start before any login. Since
+2026-12-29 the boot defaults are **Strata Qwen4 Ultra on card 1**
+(`strata-card1-qwen4.service`, :8093, saved profile `launch-qwen4-ultra-sxm2`)
+and **sd.cpp image serving on card 2** (`sdcpp-card2.service`, :8070). The
+other per-card servers — `llamacpp-card1` (:8081, the former card-1 default),
+`strata-card1` (:8090), `llamacpp-card2` (:8082), `strata-card2-qwen4` (:8091),
+`strata-card2-mistral5` (:8092) — are manual-switchable; the units of a card
+`Conflicts=` each other, so starting one stops the rest.
 
-- Provisioned by `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh`, which
-  installs the unit and adds the huggingface-hub bind-mount to `/etc/fstab`
-  (`bind,nofail`) so the hub is available without passwordless `sudo mount`.
-- Everything runs under the scoped NOPASSWD sudoers drop-in (`install`, `tee`,
-  `cp`, `systemctl`) — see the sudo boundary above.
-- Lifecycle: `systemctl --user enable --now llamacpp-card1`,
-  `journalctl --user -u llamacpp-card1 -f`.
+- `llamacpp-card1` was provisioned by
+  `.chezmoiscripts/run_once_5_aitools_2llama_startup.sh`, which also adds the
+  huggingface-hub bind-mount to `/etc/fstab` (`bind,nofail`) so the hub is
+  available without passwordless `sudo mount`.
+- Privileged steps run under the scoped NOPASSWD sudoers drop-in — see the sudo
+  boundary above.
+- Lifecycle: `systemctl --user enable strata-card1-qwen4` (boot default),
+  `systemctl --user start/stop <unit>` for manual switches,
+  `journalctl --user -u <unit> -f` for logs. Card 2's four servers are also
+  switchable via `switch-ai-backend.sh {llamacpp|qwen4|mistral5|sdcpp}`.
 
 The stale system-scope unit is removed by `.chezmoiscripts/run_once_9_uninstallers.sh`
 on every apply (it needs a terminal to authorize root; otherwise it stops + disables the

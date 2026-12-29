@@ -4,6 +4,12 @@
 (`little-brother-card2-swap.md`). That script, its sudoers `systemd-run`
 drop-in, and the old GPU0-evicting `switch-ai-backend.sh` machinery are gone.
 
+> **Note (2026-12-29):** the boot defaults have been swapped — card 1 now boots
+> into `strata-card1-qwen4` (:8093, Qwen4 Ultra on the SXM2) and card 2 into
+> `sdcpp-card2` (:8070); `llamacpp-card1` and `strata-card2-qwen4` are
+> manual-only. The table below is the Era-2 snapshot; see the Era-6 entry for
+> the current roster (unit renames included).
+
 Card 2 hosts exactly **one** of three servers at a time, enforced by systemd
 `Conflicts=` — starting one stops the others. All three are user units in
 `~/.config/systemd/user/` (chezmoi-managed):
@@ -156,3 +162,20 @@ stale and unused — a source build is only needed for engine development.
   in `.chezmoiignore` — and no longer installed anywhere). The grom metrics
   dashboard was retired in the same sweep (binary, `~/.config/grom/`,
   `llama-metrics-tui.sh`, installer script).
+- **Era 6** (2026-12-29): boot-default swap + Qwen4 on card 1. New unit
+  `strata-card1-qwen4.service` (:8093 — new port; 8092 was already taken by
+  strata-card2-mistral5) runs Qwen4-35B-A3B-Ultra on the SXM2 from profile
+  `launch-qwen4-ultra-sxm2`: the card-2 pcie run config with `gpu: 0`,
+  `port: 8093`, `Conflicts=` against llamacpp-card1 + strata-card1 (card 1 is
+  now a three-way mutex). `sdcpp-card2.service` became the card-2 boot
+  default: gained `[Install] WantedBy=default.target` and its stale
+  `media-passeport.mount` dependency was fixed to `media-sailor.mount` (the
+  fstab entry for passeport is commented out). Enablement flips:
+  `llamacpp-card1` + `strata-card2-qwen4` disabled, `strata-card1-qwen4` +
+  `sdcpp-card2` enabled — both running servers were left untouched; the new
+  card-1 profile is config-validated only until the first reboot (card 1 was
+  full at build time). opencode.json: new provider `strata-card1-qwen4`
+  (:8093); default model moved `strata-card1/caveling-2-mini` →
+  `strata-card1-qwen4/qwen4-ultra`; `update-opencode-json.sh`'s slot map now
+  narrows by profile-id substring (`sxm2` vs `pcie`) because both qwen4
+  profiles report the same `model_name`.

@@ -3,9 +3,11 @@
 # sdcpp-card2 :8070), mutually exclusive via Conflicts=. Renamed from strata-card2
 # on 2026-12-27 when the Mistral 5 sibling was added; switch with
 # `switch-ai-backend.sh qwen4` (legacy alias: strata).
-# Boot default on card 2 (enable = this unit is WantedBy=default.target; the
-# other card-2 servers — llamacpp-card2, strata-card2-mistral5, sdcpp-card2 — are
-# manual-only). Driven by the saved profile launch-qwen4-ultra-pcie
+# Manual-only since 2026-12-29 — the card-2 boot default is now sdcpp-card2
+# (:8070); llamacpp-card2 and strata-card2-mistral5 were already manual. The
+# unit stays WantedBy=default.target, so re-enabling is
+# `systemctl --user enable strata-card2-qwen4`. Driven by the saved profile
+# launch-qwen4-ultra-pcie
 # (`strata profile show launch-qwen4-ultra-pcie`), which pins port 8091 and the
 # model; runtime start spawns a background service. The model files live on
 # /media/sailor (hardlinked HF blobs, SHA-256-pinned by strata_control) — wait for it.

@@ -6,8 +6,9 @@ set -euo pipefail
 #
 # 1. Strata providers (declarative, applied without confirmation): lists every
 #    declared Strata variant — whether or not its server is currently up — as
-#    one provider per slot ("strata-card1", "strata-card2-qwen4",
-#    "strata-card2-mistral5"). Endpoints come from the saved Strata profiles
+#    one provider per slot ("strata-card1", "strata-card1-qwen4",
+#    "strata-card2-qwen4", "strata-card2-mistral5"). Endpoints come from the
+#    saved Strata profiles
 #    (`strata profile list`/`show`: overrides win over the run config); nothing
 #    is probed. The fixed slot map is identity + fallback only. Hand-tuned
 #    model entries are left untouched; the legacy single "strata-card2"
@@ -82,17 +83,21 @@ GENERATED_KEYS = {"caveling-2-mini", "qwen4-ultra", "mistral5-ultra"}
 # declared Strata variant whether or not its server is up (no probing: purely
 # declarative from the saved profiles). Fixed port/modelID are fallbacks only,
 # for when no profile matches the slot or the strata CLI is unavailable.
+# Profile-id substrings further narrow the match when several profiles serve
+# the same model (the two qwen4 profiles share model_name qwen4-35b-a3b-ultra;
+# "sxm2" vs "pcie" tells the cards apart). Empty tuple = no narrowing.
 SLOTS = [
-    # (provider id, label, model-identity substrings, fallback port, model key, fallback modelID)
-    ("strata-card1",          "Card 1 (V100 SXM2 CUDA0)",           ("caveling",),  8090, "caveling-2-mini", "inkling-2-mini-custom-caveling-2-mini"),
-    ("strata-card2-qwen4",    "Card 2 (qwen4, V100 PCIe CUDA1)",    ("qwen4",),     8091, "qwen4-ultra",     "qwen4-35b-a3b-ultra"),
-    ("strata-card2-mistral5", "Card 2 (mistral5, V100 PCIe CUDA1)", ("nemochonk",), 8092, "mistral5-ultra",  "nemochonk-ultra"),
+    # (provider id, label, model-identity substrings, profile-id substrings, fallback port, model key, fallback modelID)
+    ("strata-card1",          "Card 1 (V100 SXM2 CUDA0)",           ("caveling",),  (),       8090, "caveling-2-mini", "inkling-2-mini-custom-caveling-2-mini"),
+    ("strata-card1-qwen4",    "Card 1 (qwen4, V100 SXM2 CUDA0)",    ("qwen4",),     ("sxm2",), 8093, "qwen4-ultra",    "qwen4-35b-a3b-ultra"),
+    ("strata-card2-qwen4",    "Card 2 (qwen4, V100 PCIe CUDA1)",    ("qwen4",),     ("pcie",), 8091, "qwen4-ultra",    "qwen4-35b-a3b-ultra"),
+    ("strata-card2-mistral5", "Card 2 (mistral5, V100 PCIe CUDA1)", ("nemochonk",), (),       8092, "mistral5-ultra",  "nemochonk-ultra"),
 ]
 
 def profile_decls():
-    """[(model_name, port, host)] declared by the saved Strata profiles
-    (effective endpoint — profile overrides win over the run config). Returns
-    [] when the strata CLI is missing or errors (caller falls back)."""
+    """[(model_name, port, host, profile_id)] declared by the saved Strata
+    profiles (effective endpoint — profile overrides win over the run config).
+    Returns [] when the strata CLI is missing or errors (caller falls back)."""
     decls = []
     try:
         r = subprocess.run(["strata", "profile", "list", "--json"],
@@ -102,35 +107,37 @@ def profile_decls():
         ids = [p["id"] for p in json.loads(r.stdout).get("profiles", [])]
     except Exception:
         return decls
-    for pid in ids:
+    for prof_id in ids:
         try:
-            r = subprocess.run(["strata", "profile", "show", pid, "--json", "--effective"],
+            r = subprocess.run(["strata", "profile", "show", prof_id, "--json", "--effective"],
                                capture_output=True, text=True, timeout=10)
             if r.returncode != 0: continue
             plan = json.loads(r.stdout).get("plan", {})
             eff = plan.get("effective") or {}
             model, port = plan.get("model_name"), eff.get("port")
             if not model or not port: continue
-            decls.append((model, int(port), eff.get("host") or ""))
+            decls.append((model, int(port), eff.get("host") or "", prof_id))
         except Exception:
             continue
     return decls
 
 decls = profile_decls()
 
-def pick(needles):
-    """Declared endpoint for a slot, matched by model-identity substring.
-    LAN-wide bindings are preferred over loopback-only ones; None if no
-    profile matches."""
-    hits = [(m, p, h) for m, p, h in decls if any(n in m for n in needles)]
+def pick(needles, pid_needles):
+    """Declared endpoint for a slot, matched by model-identity substring and
+    (when given) profile-id substring. LAN-wide bindings are preferred over
+    loopback-only ones; None if no profile matches."""
+    hits = [(m, p, h, i) for m, p, h, i in decls
+            if any(n in m for n in needles)
+            and (not pid_needles or any(n in i for n in pid_needles))]
     if not hits:
         return None
     return min(hits, key=lambda t: t[2] == "127.0.0.1")
 
-def ensure_slot(pid, label, needles, fport, mkey, fid):
-    hit = pick(needles)
+def ensure_slot(pid, label, needles, pid_needles, fport, mkey, fid):
+    hit = pick(needles, pid_needles)
     if hit:
-        model, port, host = hit
+        model, port, host = hit[0], hit[1], hit[2]
         note = "" if host != "127.0.0.1" else " — WARNING: profile binds 127.0.0.1 only (not LAN-reachable)"
     else:
         model, port, note = fid, fport, " — no matching profile, fixed fallback"
@@ -181,8 +188,8 @@ if legacy is not None:
         providers["strata-card2"] = legacy
         out.append("strata-card2: kept (has hand-tuned model entries) — remove manually if unwanted")
 
-for pid, label, needles, fport, mkey, fid in SLOTS:
-    ch, note = ensure_slot(pid, label, needles, fport, mkey, fid)
+for pid, label, needles, pid_needles, fport, mkey, fid in SLOTS:
+    ch, note = ensure_slot(pid, label, needles, pid_needles, fport, mkey, fid)
     all_changed = all_changed or ch
     out.append(f"{pid}: {note}")
 

@@ -1,0 +1,35 @@
+# Strata (Qwen4 Ultra) on card 1 (V100 SXM2, CUDA0), :8093 — the card-1 boot
+# default since 2026-12-29 (swap: llamacpp-card1 :8081 and strata-card1 :8090
+# went manual-only; card 2's boot default moved to sdcpp-card2 :8070 the same
+# day). One card, one owner: Conflicts= makes this unit mutually exclusive with
+# the other two card-1 servers — starting any one stops the others; switch at
+# runtime with `systemctl --user start/stop` (card 1 has no switch script).
+#
+# Driven by the saved profile launch-qwen4-ultra-sxm2 (`strata profile show
+# launch-qwen4-ultra-sxm2`): the same Qwen4-35B-A3B-Ultra run config as the
+# card-2 sibling (launch-qwen4-ultra-pcie) but gpu 0 (SXM2) and port 8093;
+# runtime start spawns a background service. Both cards are 32GB V100s and
+# card 2 serves this model at ~32.2/32.7GB, so card 1 fits it the same way.
+# The model files live on /media/sailor (fstab, mounted at boot): wait for it.
+[Unit]
+Description=Strata (Qwen4 Ultra) on card 1 (:8093, V100 SXM2 CUDA0)
+Documentation=https://github.com/Niko1221/Strata/blob/main/docs/TERMINAL_LAUNCH.md
+After=local-fs.target media-sailor.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
+Wants=media-sailor.mount nvidia-persistenced.service
+Conflicts=llamacpp-card1.service strata-card1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=20min
+TimeoutStopSec=5min
+Environment=HOME=/home/jan
+Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# The unit environment has no $STRATA_PYTHON (that lives in ~/.env); point the
+# launcher at the venv interpreter explicitly.
+Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
+ExecStart=/media/sailor/projs/Strata/terminal/bin/strata runtime start --profile launch-qwen4-ultra-sxm2
+ExecStop=/media/sailor/projs/Strata/terminal/bin/strata runtime stop --profile launch-qwen4-ultra-sxm2
+
+[Install]
+WantedBy=default.target
