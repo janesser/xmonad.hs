@@ -28,6 +28,13 @@ Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/
 # The unit environment has no $STRATA_PYTHON (that lives in ~/.env); point the
 # launcher at the venv interpreter explicitly.
 Environment=STRATA_PYTHON=/media/sailor/projs/Strata/terminal/.venv/bin/python3
+# MagicDNS alias this node is reached by over the tailnet (Pi/flowerpower
+# agents use http://cyberkleiber.spore.tailnet:8093). Strata's DNS-rebinding
+# guard 403s any Host that is not a local name/IP unless it is listed here;
+# $STRATA_ALLOWED_HOSTS is merged with the config's allowed_hosts (additive —
+# loopback/IP/bare-name access unchanged), and the spawned server inherits
+# unit env (verified 2026-12-29 via /proc/<serve.server>/environ).
+Environment=STRATA_ALLOWED_HOSTS=cyberkleiber.spore.tailnet
 ExecStart=/media/sailor/projs/Strata/terminal/bin/strata runtime start --profile launch-qwen4-ultra-sxm2
 ExecStop=/media/sailor/projs/Strata/terminal/bin/strata runtime stop --profile launch-qwen4-ultra-sxm2
 

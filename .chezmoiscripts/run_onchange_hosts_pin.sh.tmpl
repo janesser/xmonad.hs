@@ -1,0 +1,66 @@
+#!/bin/sh
+# run_onchange_hosts_pin.sh.tmpl
+#
+# Pin the bare name `cyberkleiber` to its LAN IP in /etc/hosts so the SSH
+# failsafe is deterministic instead of racing tailnet MagicDNS.
+#
+# Why (observed 2026-12-29): with the functional split-DNS shape (global
+# search domains `fritz.box spore.tailnet` + MagicDNS resolver on tailscale0),
+# bare-name lookups raced between the FRITZ!Box (cyberkleiber.fritz.box ->
+# 192.168.178.59) and MagicDNS (cyberkleiber.spore.tailnet -> 100.64.0.1).
+# The mesh ACL deliberately allows only the service ports (8081-8083,
+# 8091-8093), never :22 — so whenever the race landed on the MagicDNS answer,
+# `ssh cyberkleiber` (and anything built on it, e.g. the herdr remote bridge)
+# timed out nondeterministically. nsswitch consults `files` (/etc/hosts)
+# before `resolve`, so a managed hosts entry pins the failsafe to the LAN
+# while MagicDNS stays fully enabled for FQDNs:
+#   cyberkleiber.spore.tailnet -> 100.64.0.1  (mesh, DNS, untouched)
+#   cyberkleiber               -> 192.168.178.59 (LAN, pinned here)
+# Mesh consumers must use the FQDN — that is the spec's contract anyway.
+#
+# Also retires the manual stopgap `cyberkleiber.fritz.box.explicit` entry
+# (added by hand 2026-12-29 to restore herdr-over-ssh; referenced by no
+# config on this box) now that the bare-name pin supersedes it.
+#
+# Rollback (removes the managed block):
+#   sudo sed -i '/# >>> chezmoi:mesh-failsafe/,/# <<< chezmoi:mesh-failsafe/d' /etc/hosts
+{{ if eq .chezmoi.hostname "raspberrypi" }}
+set -eu
+
+HOSTS=/etc/hosts
+BEGIN="# >>> chezmoi:mesh-failsafe (managed block; do not edit) >>>"
+END="# <<< chezmoi:mesh-failsafe <<<"
+# FRITZ!Box static lease for cyberkleiber; if that ever moves, update here.
+PIN="192.168.178.59	cyberkleiber"
+
+tmp=$(mktemp /tmp/hosts-pin.XXXXXX)
+# Drop any previous managed block and the superseded manual stopgap line,
+# keeping every other line untouched, then append the fresh pin block.
+awk -v b="$BEGIN" -v e="$END" '
+    $0 == b { inblock = 1; next }
+    $0 == e { inblock = 0; next }
+    !inblock && $0 !~ /^192\.168\.178\.59[ \t]+cyberkleiber\.fritz\.box\.explicit[ \t]*$/ { print }
+' "$HOSTS" > "$tmp"
+printf '%s\n%s\n%s\n' "$BEGIN" "$PIN" "$END" >> "$tmp"
+
+if cmp -s "$tmp" "$HOSTS"; then
+    rm -f "$tmp"
+    echo "✅ /etc/hosts already pinned (no change)."
+else
+    sudo install -o root -g root -m 644 "$tmp" "$HOSTS"
+    rm -f "$tmp"
+    echo "✅ /etc/hosts: bare cyberkleiber pinned to 192.168.178.59."
+fi
+
+# The pin itself must hold (nsswitch: files before resolve).
+getent hosts cyberkleiber | grep -q '^192\.168\.178\.59[[:space:]]' \
+    || { echo "❌ pin verification failed: getent cyberkleiber != 192.168.178.59" >&2; exit 1; }
+
+# Best-effort end-to-end failsafe proof (non-fatal: a transient ssh hiccup
+# must not fail the whole apply; the hosts state above is already correct).
+if ssh -o BatchMode=yes -o ConnectTimeout=6 cyberkleiber true 2>/dev/null; then
+    echo "✅ SSH failsafe verified: ssh cyberkleiber -> LAN."
+else
+    echo "⚠️  ssh cyberkleiber did not verify right now — recheck: ssh -o BatchMode=yes cyberkleiber true"
+fi
+{{ end }}
