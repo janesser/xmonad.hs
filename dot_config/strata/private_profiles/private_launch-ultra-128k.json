@@ -1,0 +1,10 @@
+{
+  "id": "launch-ultra-128k",
+  "overrides": {
+    "host": "127.0.0.1",
+    "parallel": 3,
+    "port": 8080
+  },
+  "schema_version": 1,
+  "source_config": "/home/jan/.local/state/strata/launch/ultra-128k.json"
+}
