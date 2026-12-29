@@ -47,6 +47,18 @@ command -v python3 >/dev/null 2>&1 || fail "python3 not found in PATH"
 cfg="$HOME/.config/opencode/opencode.json"
 [ -f "$cfg" ] || fail "config not found: $cfg"
 
+# Host-aware Strata endpoint: OPENCODE_STRATA_HOST wins; otherwise a local
+# strata CLI means this host serves strata itself (bare/LAN name, e.g.
+# cyberkleiber), while mesh clients get the tailnet FQDN. Rootless mesh
+# clients reach the FQDN through tailscaled's local proxy (see hint below).
+if [ -n "${OPENCODE_STRATA_HOST:-}" ]; then
+  strata_host="$OPENCODE_STRATA_HOST"
+elif command -v strata >/dev/null 2>&1; then
+  strata_host="cyberkleiber"
+else
+  strata_host="cyberkleiber.spore.tailnet"
+fi
+
 chezmoi_readd() {
   local cfg="$1"
   if command -v chezmoi >/dev/null 2>&1; then
@@ -67,14 +79,14 @@ chezmoi_readd() {
 # ------------------------------------------------------------------------------
 ensure_strata_providers() {
   local report
-  if ! report=$(CFG_PATH="$cfg" python3 - <<'PY'
+  if ! report=$(CFG_PATH="$cfg" STRATA_HOST="$strata_host" python3 - <<'PY'
 import json, os, subprocess, sys
 
 path = os.environ["CFG_PATH"]
 with open(path) as f: cfg = json.load(f)
 providers = cfg.setdefault("providers", {})
 
-HOST = "cyberkleiber"
+HOST = os.environ.get("STRATA_HOST") or "cyberkleiber"
 CTX, OUT_TOK = 131072, 8192
 PACKAGE = "@opencode/ai/providers/openai-compatible"
 GENERATED_KEYS = {"caveling-2-mini", "qwen4-ultra", "mistral5-ultra"}
@@ -214,6 +226,9 @@ PY
   echo "opencode.json: $note"
   if [ "$marker" = CHANGED ]; then
     chezmoi_readd "$cfg"
+  fi
+  if [ "$strata_host" = "cyberkleiber.spore.tailnet" ]; then
+    echo "note: mesh FQDN base URLs — rootless clients must export HTTP_PROXY=http://localhost:1055 NO_PROXY=localhost,127.0.0.1 so tailscaled resolves+dials cyberkleiber.spore.tailnet"
   fi
 }
 

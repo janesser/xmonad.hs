@@ -1,0 +1,149 @@
+#!/bin/bash
+# run_onchange_resolved_dns.sh.tmpl
+#
+# Cutover raspberrypi's DNS from the NetworkManager-written /etc/resolv.conf
+# to systemd-resolved, so tailnet MagicDNS names (cyberkleiber.spore.tailnet)
+# resolve fleet-wide while everything else keeps going to the FRITZ!Box.
+# Split-DNS gate: only ~spore.tailnet is routed to the mesh; if a default
+# route domain (~.) shows up, tailscale's DNS accept is disabled and the gate
+# is re-checked. Runs unattended (no consent gate); fails closed via
+# set -euo pipefail. sudo is scoped per AGENTS.md.
+#
+# Rollback (restores the NM-written resolv.conf and removes the drop-in):
+#   sudo rm /etc/resolv.conf
+#   sudo printf 'search fritz.box\nnameserver 192.168.178.1\n' | sudo tee /etc/resolv.conf
+#   sudo rm /etc/NetworkManager/conf.d/20-dns-resolved.conf
+#   sudo systemctl restart NetworkManager
+
+{{ if eq .chezmoi.hostname "raspberrypi" }}
+set -euo pipefail
+
+# User manager access from a chezmoi script has no login session by default.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/1000/bus}"
+
+DROPIN=/etc/NetworkManager/conf.d/20-dns-resolved.conf
+STUB_TARGET=/run/systemd/resolve/stub-resolv.conf
+
+fatal() { echo "❌ $1" >&2; exit 1; }
+
+# 1. Install systemd-resolved when dpkg says it is absent.
+if dpkg -s systemd-resolved >/dev/null 2>&1; then
+    echo "✅ systemd-resolved already installed."
+else
+    echo "installing systemd-resolved..."
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y systemd-resolved
+    echo "✅ systemd-resolved installed."
+fi
+
+# 2. Enable and start the resolver.
+sudo systemctl enable --now systemd-resolved
+echo "✅ systemd-resolved enabled and started."
+
+# 3. Point /etc/resolv.conf at the stub (dpkg postinst usually does this;
+#    this is the backstop for the NM-written regular file).
+if [ ! -L /etc/resolv.conf ] || [ "$(readlink -f /etc/resolv.conf)" != "$STUB_TARGET" ]; then
+    sudo ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+    echo "✅ /etc/resolv.conf now symlinks to ../run/systemd/resolve/stub-resolv.conf."
+else
+    echo "✅ /etc/resolv.conf already links to the stub."
+fi
+
+# 4. NM drop-in: keep feeding the connection's DNS (fritz.box search +
+#    router) to resolved instead of writing resolv.conf itself. Restart NM
+#    only when the drop-in content actually changed.
+tmp=$(mktemp /tmp/resolved-dns-dropin.XXXXXX)
+printf '%s\n' '[main]' 'dns=systemd-resolved' > "$tmp"
+nm_changed=0
+if [ ! -f "$DROPIN" ] || ! sudo cmp -s "$tmp" "$DROPIN"; then
+    sudo install -o root -g root -m 0644 "$tmp" "$DROPIN"
+    nm_changed=1
+fi
+if [ "$nm_changed" -eq 1 ]; then
+    echo "✅ wrote $DROPIN — restarting NetworkManager (brief DNS blip)."
+    sudo systemctl restart NetworkManager
+else
+    echo "✅ $DROPIN already correct; NetworkManager left alone."
+fi
+
+# 5. Wait until the stub answers (bounded retries).
+stub_ready=0
+for _ in $(seq 1 30); do
+    if resolvectl statistics >/dev/null 2>&1; then
+        stub_ready=1
+        break
+    fi
+    sleep 1
+done
+[ "$stub_ready" -eq 1 ] || fatal "systemd-resolved stub did not answer within 30 s (resolvectl statistics)."
+echo "✅ resolver stub answers."
+
+# 6. SPLIT-DNS GATE: poll resolvectl domain up to ~15 s. Expect only
+#    ~spore.tailnet and no default-route domain (~.). A ~. leak means
+#    tailscale would take over the default route — disable its DNS accept
+#    and re-gate.
+gate_ok=0
+for _ in $(seq 1 15); do
+    dom=$(resolvectl domain 2>/dev/null || true)
+    if grep -q '~\.' <<<"$dom"; then
+        echo "⚠️  default-route domain (~.) present — running: sudo tailscale set --accept-dns=false"
+        sudo tailscale set --accept-dns=false
+    elif grep -q '~spore\.tailnet' <<<"$dom"; then
+        gate_ok=1
+        break
+    fi
+    sleep 1
+done
+if [ "$gate_ok" -ne 1 ]; then
+    resolvectl domain || true
+    fatal "split-DNS gate failed: ~spore.tailnet not routed (and no ~. leak handled)."
+fi
+echo "✅ split-DNS gate: only ~spore.tailnet routed to the mesh."
+
+# 7. Matrix DNS rows as FATAL checks (bounded retries — resolved may need a
+#    moment after the NM restart).
+dns_check() {
+    local label=$1 want=$2
+    shift 2
+    local out
+    for _ in 1 2 3 4 5; do
+        out=$("$@" 2>/dev/null || true)
+        if grep -qF -- "$want" <<<"$out"; then
+            echo "✅ $label -> $want"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+dns_check "resolvectl query cyberkleiber.spore.tailnet" "100.64.0.1" \
+    resolvectl query cyberkleiber.spore.tailnet \
+    || fatal "MagicDNS query cyberkleiber.spore.tailnet did not yield 100.64.0.1."
+dns_check "getent hosts cyberkleiber" "192.168.178.59" \
+    getent hosts cyberkleiber \
+    || fatal "bare name cyberkleiber did not resolve to 192.168.178.59 (SSH failsafe at risk)."
+dns_check "getent ahostsv4 spore.esserjan.de" "95.222.98.173" \
+    getent ahostsv4 spore.esserjan.de \
+    || fatal "spore.esserjan.de did not resolve to 95.222.98.173."
+
+# 8. Restart headscale so the fresh container inherits the new resolver.
+systemctl --user restart headscale
+systemctl --user is-active --quiet headscale || fatal "headscale.service did not come back active after restart."
+nodes=""
+for _ in $(seq 1 15); do
+    if nodes=$(podman exec headscale headscale nodes list 2>/dev/null); then
+        break
+    fi
+    sleep 2
+done
+[ -n "$nodes" ] || fatal "podman exec headscale headscale nodes list failed."
+echo "✅ headscale.service restarted and answering."
+if ! grep -q 'raspberrypi' <<<"$nodes" || ! grep -q 'cyberkleiber' <<<"$nodes"; then
+    echo "⚠️  nodes list is missing raspberrypi and/or cyberkleiber — check 'podman exec headscale headscale nodes list'."
+else
+    echo "✅ nodes list shows raspberrypi and cyberkleiber."
+fi
+{{ else }}
+# DNS cutover is raspberrypi-only.
+exit 0
+{{ end }}

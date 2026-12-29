@@ -12,14 +12,17 @@
 
   // Default-deny: no other mesh service or port is granted initially.
   // Port scope as of 2026-12-29: cyberkleiber inference/service ports
-  // (llama card1/card2 + strata variants). 8024 was dropped on purpose —
-  // re-add here if a service on it is needed again.
+  // (llama card1/card2 + strata variants). 8093 added 2026-12-29: strata
+  // qwen4 (user unit strata-card1-qwen4.service, OpenAI-compatible,
+  // /health -> 200) so flowerpower/Pi agents can reach it over the mesh.
+  // 8024 was dropped on purpose — re-add here if a service on it is
+  // needed again.
   "acls": [
     {
       "action": "accept",
       "proto": "tcp",
       "src": ["group:openai-access"],
-      "dst": ["tag:home-services:8081,8082,8083,8091,8092"]
+      "dst": ["tag:home-services:8081,8082,8083,8091,8092,8093"]
     }
   ]
 }
