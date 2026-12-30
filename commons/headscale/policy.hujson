@@ -23,6 +23,18 @@
       "proto": "tcp",
       "src": ["group:openai-access"],
       "dst": ["tag:home-services:8081,8082,8083,8091,8092,8093"]
+    },
+    // Paperless-ngx web UI on raspberrypi (untagged, owned by jan).
+    // Added 2026-12-30: port-scoped tailnet access from jan's own devices
+    // (laptop/phone once enrolled) — http://raspberrypi.spore.tailnet:58000.
+    // Owner-based dst because raspberrypi carries no tag: jan@ matches only
+    // untagged jan-owned nodes, so cyberkleiber (tagged-devices) is excluded.
+    // Default-deny keeps every other port closed.
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": ["jan@"],
+      "dst": ["jan@:58000"]
     }
   ]
 }

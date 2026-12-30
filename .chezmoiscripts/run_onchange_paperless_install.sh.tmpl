@@ -64,6 +64,13 @@ if [ ! -f "${ENV_FILE}" ]; then
         echo "PAPERLESS_ADMIN_PASSWORD=${PASS}"
         echo "PAPERLESS_URL=http://$(hostname):58000"
         echo "PAPERLESS_SECRET_KEY=${KEY}"
+        # Tailnet access: headscale ACL jan@ -> jan@:58000 (see
+        # commons/headscale/policy.hujson). Django only trusts the hosts
+        # listed here (+ the PAPERLESS_URL hostname, added automatically),
+        # so every name paperless is reached by must appear — otherwise
+        # tailnet visitors get a 400 DisallowedHost on the login page.
+        echo "PAPERLESS_ALLOWED_HOSTS=$(hostname),$(hostname).spore.tailnet,100.64.0.2"
+        echo "PAPERLESS_CSRF_TRUSTED_ORIGINS=http://$(hostname).spore.tailnet:58000,http://100.64.0.2:58000"
     } > "${ENV_FILE}"
     chmod 600 "${ENV_FILE}"
     echo "🔑 First-deploy admin credentials (printed once — store them):"
