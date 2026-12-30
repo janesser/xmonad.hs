@@ -86,8 +86,14 @@ unix_socket_permission: "0770"
 
 logtail:
   enabled: false
+# Taildrop (tailscale file cp) between the fleet's own nodes: this toggle is
+# the headscale equivalent of the Tailscale admin-console "Send Files" switch.
+# With it enabled, headscale stamps the file-sharing capability onto every
+# node's netmap baseline, which the 1.10x clients require before they will
+# send or list file targets. Kept on for the whole (single-user) tailnet;
+# per-node scoping would go through a policy nodeAttrs grant instead.
 taildrop:
-  enabled: false
+  enabled: true
 auto_update:
   enabled: false
 disable_check_updates: true
