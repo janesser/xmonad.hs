@@ -1,0 +1,27 @@
+# Local quirk: Chuwi UBook XPro detachable folio keyboard (USB 1c4f:0086).
+#
+# The folio exposes keyboard + mouse-mirror + touchpad as one USB composite
+# device. udev's 65-integration.rules tags every USB interface as external,
+# and libinput only registers disable-while-typing (DWT) for external
+# touchpads that are a keyboard+touchpad combo (tp_is_tpkb_combo_below()).
+# Without this quirk the folio touchpad runs with DWT off entirely: palm and
+# finger contact while typing produced pointer motion and tap-to-click
+# ("ghost clicks") that nothing suppressed. The mirror node is silenced
+# separately via a mango device_rule (send_events_mode:1 in rules.conf).
+#
+# AttrTPKComboLayout=below marks the touchpad as sitting below a keyboard of
+# the same physical unit. libinput then registers DWT (pairing it with the
+# same-VID:PID folio keyboard via tp_want_dwt()) and enables edge palm
+# detection. Same approach libinput ships for the Microsoft Surface Pro Flex
+# Keyboard, and the one it documents for Lenovo detachable combos
+# (50-system-lenovo.quirks: keyboard-internal tagging would affect lid
+# switch state, so the touchpad-side quirk is preferred here).
+#
+# Loaded once per compositor start - re-login/restart after changing.
+
+[Chuwi UBook XPro Folio Touchpad]
+MatchUdevType=touchpad
+MatchBus=usb
+MatchVendor=0x1C4F
+MatchProduct=0x0086
+AttrTPKComboLayout=below

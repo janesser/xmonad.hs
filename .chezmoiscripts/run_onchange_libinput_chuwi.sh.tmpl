@@ -1,0 +1,48 @@
+#!/bin/bash
+# run_onchange_libinput_chuwi.sh.tmpl
+#
+# Deploy the libinput quirks file for the Chuwi UBook XPro detachable folio
+# keyboard/touchpad (USB 1c4f:0086) to /usr/share/libinput/. The quirk makes
+# libinput register disable-while-typing + edge palm detection for the folio
+# touchpad, which it otherwise refuses to configure on external touchpads
+# (ghost clicks while typing). See the quirk file header for the full story.
+#
+# Input (plain file in the ignored source tree, deployed by this script):
+#   usr/share/libinput/99-chuwi-folio.quirks
+#
+# Deploys to:
+#   /usr/share/libinput/99-chuwi-folio.quirks    (0644 root:root)
+#
+# Quirks are loaded once per compositor start (libinput context creation),
+# so a re-login is needed after this deploys for the quirk to take effect.
+#
+# Sudo is required for the /usr install; it is scoped to the drop-in
+# documented in AGENTS.md.
+#
+# --- chezmoi change filter (re-run when the input changes) -------------------
+# The SHA256 of the input is embedded below, so the rendered script
+# changes whenever the input changes and chezmoi re-runs it. On
+# unchanged applies the script is skipped — no sudo, no prompt.
+#
+#   inputs hash: {{ print (include "usr/share/libinput/99-chuwi-folio.quirks") | sha256sum }}
+# ------------------------------------------------------------------------------
+
+set -euo pipefail
+
+SRC_DIR="${CHEZMOI_SOURCE_DIR:-.}"
+SRC="${SRC_DIR}/usr/share/libinput/99-chuwi-folio.quirks"
+DEST_DIR=/usr/share/libinput
+
+[ -f "${SRC}" ] || { echo "⚠️  missing source: ${SRC}"; exit 1; }
+
+echo "Deploying Chuwi folio libinput quirk to ${DEST_DIR}/."
+# `install -d` creates the dir with ownership + mode set atomically; it is a
+# no-op when /usr/share/libinput already exists with the right ownership.
+sudo install -d -o root -g root -m 0755 "${DEST_DIR}"
+# `install -o/-g/-m` replaces the old `cp` + `chmod` + `chown` trio: one atomic
+# call sets ownership and mode instead of leaving the file between states.
+sudo install -o root -g root -m 0644 "${SRC}" "${DEST_DIR}/99-chuwi-folio.quirks"
+
+echo "✅ /usr/share/libinput/99-chuwi-folio.quirks installed."
+echo "Note: libinput loads quirks at compositor start — re-login for the"
+echo "      quirk to take effect, then re-test typing on the folio."
