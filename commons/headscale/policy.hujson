@@ -1,35 +1,37 @@
 {
-  // Personal fleet nodes owned by jan are the initial access group.
-  "groups": {
-    "group:openai-access": ["jan@"]
-  },
-
-  // Only cyberkleiber is enrolled with this tag. The destination is therefore
-  // limited to that service node, not to every node owned by a user.
-  "tagOwners": {
-    "tag:home-services": ["jan@"]
-  },
-
-  // Default-deny: no other mesh service or port is granted initially.
-  // Port scope as of 2026-12-29: cyberkleiber inference/service ports
-  // (llama card1/card2 + strata variants). 8093 added 2026-12-29: strata
-  // qwen4 (user unit strata-card1-qwen4.service, OpenAI-compatible,
-  // /health -> 200) so flowerpower/Pi agents can reach it over the mesh.
-  // 8024 was dropped on purpose — re-add here if a service on it is
-  // needed again.
+  // Default-deny mesh: only jan's own untagged devices talk to each other,
+  // and only on the explicitly granted ports below.
+  //
+  // No tags are in use — fleet decision 2026-12-31. Tagging a node moves it
+  // to headscale's synthetic TaggedDevices user, which breaks same-user
+  // Taildrop: Tailscale >=1.106 requires the file-sharing peer caps
+  // (https://tailscale.com/cap/file-sharing-target / .../file-send) for
+  // cross-user transfer, and headscale's grants validator rejects exactly
+  // those (URL scheme + tailscale.com domain, not in the cap allowlist) in
+  // 0.29.x and 0.30.x alike — there is no policy that grants them. Only
+  // untagged same-user nodes can Taildrop. Do not re-tag fleet nodes unless
+  // that trade-off is wanted again.
   "acls": [
+    // Fleet AI-service ports on cyberkleiber (untagged, owned by jan).
+    // Owner-based src AND dst: cyberkleiber carries no tag, so jan@ matches
+    // all of jan's untagged devices and only cyberkleiber actually serves
+    // these ports. Port set as of 2026-12-29: 8081 llamacpp card1, 8082
+    // llamacpp card2, 8083 mnene-hub, 8091 strata qwen4 (card2), 8092
+    // strata mistral5 (card2), 8093 strata qwen4 (card1, added 2026-12-29).
+    // 8024 was dropped on purpose — re-add here if a service on it is
+    // needed again.
     {
       "action": "accept",
       "proto": "tcp",
-      "src": ["group:openai-access"],
-      "dst": ["tag:home-services:8081,8082,8083,8091,8092,8093"]
+      "src": ["jan@"],
+      "dst": ["jan@:8081,8082,8083,8091,8092,8093"]
     },
     // Paperless-ngx web UI on raspberrypi (untagged, owned by jan).
     // Added 2026-12-30: port-scoped tailnet access from jan's own devices
     // (laptop/phone once enrolled) — http://raspberrypi.spore.tailnet:58000.
     // Owner-based dst because raspberrypi carries no tag: jan@ matches only
-    // untagged jan-owned nodes, so cyberkleiber (tagged-devices) is excluded.
-    // Default-deny keeps every other port closed.
+    // untagged jan-owned nodes (cyberkleiber included, since it is untagged
+    // too). Default-deny keeps every other port closed.
     {
       "action": "accept",
       "proto": "tcp",

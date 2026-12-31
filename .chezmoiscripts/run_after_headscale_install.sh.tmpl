@@ -77,8 +77,8 @@ fi
 # fail whenever the service node happens to be down.
 golden_policy="${CONFIG_DIR}/policy.hujson"
 for port in 8081 8082 8083 8091 8092 8093; do
-    if ! grep -Eq "tag:home-services:[^\"]*\b${port}\b" "${golden_policy}" 2>/dev/null; then
-        echo "❌ deployed policy ${golden_policy} does not grant tag:home-services port ${port}." >&2
+    if ! grep -Eq "jan@:[^\"]*\b${port}\b" "${golden_policy}" 2>/dev/null; then
+        echo "❌ deployed policy ${golden_policy} does not grant jan@ port ${port}." >&2
         echo "   Restore the fleet service port set (8081,8082,8083,8091,8092,8093) in" >&2
         echo "   commons/headscale/policy.hujson before redeploying." >&2
         exit 1
