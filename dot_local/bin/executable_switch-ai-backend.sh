@@ -72,7 +72,7 @@ case "${1:-status}" in
     systemctl --user start "$UNIT" || { echo "switch: could not start $UNIT (see journalctl --user -xeu $UNIT)" >&2; exit 1; }
     if probe "$UNIT"; then
         echo "switch: $UNIT healthy."
-        if [ "$UNIT" = sdcpp-card2 ]; then echo "switch: submit jobs: POST http://127.0.0.1:8070/sdcpp/v1/img_gen (see sd-cli skill)"; fi
+        if [ "$UNIT" = sdcpp-card2 ]; then echo "switch: submit jobs: POST http://127.0.0.1:8070/sdcpp/v1/img_gen (see image-gen skill)"; fi
     else
         echo "switch: $UNIT did not answer — check journalctl --user -xeu $UNIT" >&2; exit 1
     fi

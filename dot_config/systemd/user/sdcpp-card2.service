@@ -12,7 +12,7 @@
 # Startup args pin the default setup (MOSS Base) using direct HF cache blob paths — no
 # symlink tree. Blobs are content-addressed (SHA256), stable for a given file version.
 # To switch models: update the blob hashes below (look up via `hf cache ls` or the repo's
-# snapshots/ dir), or use the CLI path for one-shot runs. See sd-cli skill for details.
+# snapshots/ dir), or use the CLI path for one-shot runs. See image-gen skill for details.
 [Unit]
 Description=sd.cpp server on card 2 (:8070, PCIe V100)
 After=local-fs.target media-sailor.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
