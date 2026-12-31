@@ -9,10 +9,10 @@
 # dependency was stale (that fstab entry is commented out).
 # --listen-ip 0.0.0.0 because sd-server defaults to 127.0.0.1; LAN-wide access needs the
 # wildcard bind (like the strata profiles, which set host=0.0.0.0).
-# Startup args pin the default setup (MOSS smoke: diffusion + abliterated encoder + VAE +
-# tokenizer) because symlinked models are rejected by the server's catalog scan; per-request
-# model selection is not usable with this softlinked layout. Other families need a new start
-# or the CLI path (see sd-cli skill).
+# Startup args pin the default setup (MOSS Base) using direct HF cache blob paths — no
+# symlink tree. Blobs are content-addressed (SHA256), stable for a given file version.
+# To switch models: update the blob hashes below (look up via `hf cache ls` or the repo's
+# snapshots/ dir), or use the CLI path for one-shot runs. See sd-cli skill for details.
 [Unit]
 Description=sd.cpp server on card 2 (:8070, PCIe V100)
 After=local-fs.target media-sailor.mount nvidia-persistenced.service sys-bus-pci-drivers-nvidia.device
@@ -26,7 +26,12 @@ Environment=PATH=/home/jan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/
 Environment=HF_HOME=/media/sailor/huggingface
 Environment=HUGGINGFACE_HUB_CACHE=/media/sailor/huggingface/hub
 WorkingDirectory=/media/sailor/projs/stable-diffusion.cpp
-ExecStart=/media/sailor/projs/stable-diffusion.cpp/build-cuda/bin/sd-server --listen-ip 0.0.0.0 --listen-port 8070 --model-dir /media/sailor/projs/stable-diffusion.cpp/models --diffusion-model /media/sailor/projs/stable-diffusion.cpp/models/diffusion_models/MOSS-Image-Base-UD-Q4_K_XL.gguf --llm /media/sailor/projs/stable-diffusion.cpp/models/text_encoders/Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf --vae /media/sailor/projs/stable-diffusion.cpp/models/vae/flux2_ae.safetensors --tokenizer /media/sailor/projs/stable-diffusion.cpp/models/tokenizers/tokenizer_qwen3.5.json --flash-attn off
+# Model paths: HF cache blobs (content-addressed, no symlink tree)
+# diffusion: unsloth/MOSS-Image-Base-GGUF @ f621aa2 → MOSS-Image-Base-UD-Q4_K_XL.gguf (3.2G)
+# llm:       mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF @ 419ca34 → Q6_K (6.9G)
+# vae:       Comfy-Org/MOSS-Image @ 2929efe → flux2-vae.safetensors (321M)
+# tokenizer: OpenMOSS-Team/MOSS-Image-Base @ 8597579 → tokenizer.json (20M)
+ExecStart=/media/sailor/projs/stable-diffusion.cpp/build-cuda/bin/sd-server --listen-ip 0.0.0.0 --listen-port 8070 --model-dir /media/sailor/projs/stable-diffusion.cpp/models --diffusion-model /media/sailor/huggingface/hub/models--unsloth--MOSS-Image-Base-GGUF/blobs/0274efa9945413c456c9c3ec2ed9989e13c57a3241c513889e1a03f591004354 --llm /media/sailor/huggingface/hub/models--mradermacher--Huihui-Qwen3.5-9B-abliterated-GGUF/blobs/c57ef5dc56ead87f054e808c14e4edbd4be60b3a32717cc38ea54e90dc296d2c --vae /media/sailor/huggingface/hub/models--Comfy-Org--MOSS-Image/blobs/868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3 --tokenizer /media/sailor/huggingface/hub/models--OpenMOSS-Team--MOSS-Image-Base/blobs/06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523 --flash-attn off
 Type=exec
 KillSignal=SIGTERM
 TimeoutStopSec=30
