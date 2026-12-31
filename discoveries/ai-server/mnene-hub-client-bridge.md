@@ -81,8 +81,9 @@ authority; the mesh ACL deliberately blocks :22, so there is no remote path):
 The "clean fix" above landed: both MNENE clients (opencode-mnene,
 pi-hermes-memory) now read an optional `proxy_url` from the enrollment
 client file and route all hub traffic through an HTTP(S) CONNECT proxy via
-the runtime's native agent tunneling (`proxyEnv`; Node ≥ 24.7, Bun ≥ 1.3 —
-both plugin runtimes carry it). The tunnel is end-to-end TLS: the CA pin
+the runtime's native agent tunneling (`proxyEnv`; Node ≥ 24.5.0 — the
+22.21.0 LTS backport also carries it —, Bun ≥ 1.3; both plugin runtimes
+carry it). The tunnel is end-to-end TLS: the CA pin
 still verifies the hub cert, the proxy sees only the hub's host:port plus
 ciphertext. A configured-but-dead proxy fails the probe (degraded mode — no
 silent direct fallback); a malformed `proxy_url` invalidates the client file
