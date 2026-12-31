@@ -75,3 +75,53 @@ authority; the mesh ACL deliberately blocks :22, so there is no remote path):
 - `opencode-mnene` upstream has no proxy support; if rootless tailscale boxes
   should ever talk to the hub without a local bridge, the clean fix is a
   proxy-aware agent in the plugin itself (janesser/opencode-mnene).
+
+## Retirement — 2026-12-31: superseded by the native `proxy_url` lever
+
+The "clean fix" above landed: both MNENE clients (opencode-mnene,
+pi-hermes-memory) now read an optional `proxy_url` from the enrollment
+client file and route all hub traffic through an HTTP(S) CONNECT proxy via
+the runtime's native agent tunneling (`proxyEnv`; Node ≥ 24.7, Bun ≥ 1.3 —
+both plugin runtimes carry it). The tunnel is end-to-end TLS: the CA pin
+still verifies the hub cert, the proxy sees only the hub's host:port plus
+ciphertext. A configured-but-dead proxy fails the probe (degraded mode — no
+silent direct fallback); a malformed `proxy_url` invalidates the client file
+(one warning, credentials redacted). The bridge's job — a local CONNECT
+tunnel — is now built into the clients.
+
+Retirement mechanics:
+
+- Source removed: `bridge.mjs`, `mnene-hub-bridge.service`, and the
+  `run_once_5_aitools_6mnene_hub_bridge.sh` enable script are gone from
+  chezmoi (`git rm`).
+- `uninstaller/mnene_hub_bridge_uninstall.sh` (dispatched from
+  `run_once_9_uninstallers.sh`) stops + disables the unit, removes the unit
+  file and `~/.local/share/mnene-hub-bridge` on every box at the next
+  `chezmoi apply`. It never touches the enrollment files (local-only
+  secrets) — it only warns when one still points at `localhost:18083`.
+
+### Migration for rootless-tailscale boxes (flowerpower)
+
+The enrollment file is hand-edited (0600, never chezmoi):
+
+1. **`hub_url`** — the bridge port is gone, and the hub cert's SANs are
+   `DNS:cyberkleiber`, `DNS:localhost`, `IP:127.0.0.1`, `IP:192.168.178.59`:
+   the tailnet FQDN `cyberkleiber.spore.tailnet` is **not** covered. Two
+   options:
+   - **(a, clean)** re-issue the hub cert with the FQDN added to
+     `subjectAltName` (hub-side only — clients pin the CA, not the cert, so
+     no re-enroll anywhere; restart `mnene-memory-hub.service`), then set
+     `hub_url = https://cyberkleiber.spore.tailnet:8083`.
+   - **(b, no hub change)** if tailscaled's proxy resolves the MagicDNS
+     short name on that box, `hub_url = https://cyberkleiber:8083`
+     (SAN `DNS:cyberkleiber`) — verify first with
+     `curl -x http://127.0.0.1:1055 -sk https://cyberkleiber:8083/healthz`.
+2. **`proxy_url`** — add `http://127.0.0.1:1055` (the rootless tailscaled
+   HTTP/SOCKS5 proxy). `user:pass@` in the URL becomes a `Proxy-Authorization`
+   header if the proxy ever requires auth.
+3. **Restart opencode / pi** — the client is built once at process start.
+
+Verify: session-start banner shows the shared profile (or
+`memory_search`/`memory_add` work); `SHARED MEMORY DISABLED` after this
+means the file is still invalid — re-check `hub_url`/`proxy_url` and the
+one-shot console warning.

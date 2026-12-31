@@ -338,14 +338,21 @@ reports live status unavailable, and a set lands in the local project memory
 (visible on this box only) — re-issue the set when the hub is back if it must
 be shared.
 
-Rootless-tailscale clients (flowerpower) have no route into the tailnet and
-the plugin has no proxy support, so they reach the hub through a local
-TLS-passthrough bridge (`mnene-hub-bridge.service` → proxy :1055 → hub
-:8083; enrollment file `~/.config/opencode-mnene/hub-client.json` is a
-local-only secret, never chezmoi-managed, `hub_url`
-`https://localhost:18083`). `SHARED MEMORY DISABLED` there means: check the
-bridge unit, the enrollment file, and whether opencode was restarted since
-the file appeared. Full rationale + enroll steps:
+Rootless-tailscale clients (flowerpower) have no route into the tailnet;
+they reach the hub through the local tailscaled proxy via the clients'
+native proxy lever — enrollment-file `proxy_url` (e.g.
+`http://127.0.0.1:1055`; CONNECT tunnel, end-to-end TLS, CA pin intact).
+The former TLS-passthrough bridge (`mnene-hub-bridge`) was retired
+2026-12-31; its uninstaller removes leftovers at the next apply, and the
+flowerpower client file still needs the manual `hub_url` + `proxy_url`
+migration (steps: `discoveries/ai-server/mnene-hub-client-bridge.md`).
+Enrollment files `~/.config/opencode-mnene/hub-client.json` (and the
+pi-hermes-memory twin) remain local-only secrets, never chezmoi-managed.
+`SHARED MEMORY DISABLED` there means: check the enrollment file (`hub_url`
+must match a hub-cert SAN — `cyberkleiber`, `localhost`, 127.0.0.1, LAN IP;
+the tailnet FQDN is not covered until the cert is re-issued with it),
+`proxy_url`, and whether opencode was restarted since the file appeared.
+Full rationale + enroll steps:
 `discoveries/ai-server/mnene-hub-client-bridge.md`.
 
 ### Status buckets
