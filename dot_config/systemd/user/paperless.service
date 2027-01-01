@@ -23,6 +23,17 @@
 #   the install script on first deploy) and are passed straight to podman via
 #   --env-file — never in this unit or in git. systemd `Environment=` does NOT
 #   reach the container (podman whitelists env vars).
+# - PAPERLESS_OCR_LANGUAGE=deu: the archive is German (52 of 55 documents were
+#   German-only at the 2027-01 audit; the stock default of eng mis-OCR'd them).
+# - Native AI (paperless_ai, 3.x): LLM title/tag/correspondent suggestions via
+#   cyberkleiber's Strata backend (qwen4-35b-a3b-ultra, OpenAI-compatible,
+#   :8093 — the fleet's boot-default text backend, text+image, 131k ctx).
+#   LAN IP rather than the hostname: the container has no /etc/hosts entry for
+#   cyberkleiber and its DNS only resolves cyberkleiber.fritz.box (IPv6).
+#   No API key needed (local strata; paperless sends a placeholder key). No
+#   embeddings endpoint is served, so classification uses the Tantivy
+#   "more like this" fallback for similar-document context; the semantic
+#   (LLM) index stays off until an embedding backend is configured.
 # - No add-ons needed; unprivileged, no --device / --cap-add.
 
 [Unit]
@@ -39,6 +50,12 @@ ExecStart=/usr/bin/podman run --name paperless --network=host \
     --env-file /home/jan/.config/paperless/admin.env \
     -e PAPERLESS_REDIS=redis://127.0.0.1:6379/0 \
     -e PAPERLESS_PORT=58000 \
+    -e PAPERLESS_OCR_LANGUAGE=deu \
+    -e PAPERLESS_AI_ENABLED=true \
+    -e PAPERLESS_AI_LLM_BACKEND=openai-like \
+    -e PAPERLESS_AI_LLM_MODEL=qwen4-35b-a3b-ultra \
+    -e PAPERLESS_AI_LLM_ENDPOINT=http://192.168.178.59:8093/v1 \
+    -e PAPERLESS_AI_LLM_OUTPUT_LANGUAGE=de-de \
     -v /etc/localtime:/etc/localtime:ro \
     -v /media/passeport/paperless-ngx/data:/usr/src/paperless/data \
     -v /media/passeport/paperless-ngx/media:/usr/src/paperless/media \
