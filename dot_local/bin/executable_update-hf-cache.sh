@@ -97,6 +97,15 @@ commands=(
   "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/config.json"
   "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/params.json"
   "hf download hf://strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/tokenizer/preprocessor_config.json"
+  # strata deepseek41 (DeepSeek-V4.1-Flash-1214 GSQ-RCO IQ1_S — card-1 swap concept)
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00001-of-00005.gguf"  # 5,779,749 B
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00002-of-00005.gguf"  # 20,674,880,256 B ≈ 19.3 GiB
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00003-of-00005.gguf"  # 19,119,145,088 B ≈ 17.8 GiB
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00004-of-00005.gguf"  # 39,443,632,000 B ≈ 36.7 GiB
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00005-of-00005.gguf"  # 24,596,993,728 B ≈ 22.9 GiB
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf"                  # 110,595,290,720 B = 103.00 GiB
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf"                   # 8,506,280,032 B = 7.92 GiB
+  "hf download hf://ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf"                    # 518,043,616 B = 0.48 GiB
   # strata inkling-2-mini (Caveling-2-Mini custom GGUF): DFlash 2 drafter + picture reader
   "hf download hf://strata-engine/Inkling-2-Mini-DFlash2/Inkling-2-Mini-DFlash2-mix.safetensors"  # 551,600,700 B — Strata's pre-quantized drafter mix
   "hf download hf://incoai/Inkling-2-Mini-DFlash2/model.safetensors"                              # 989,975,616 B — original BF16 fallback (optional)
